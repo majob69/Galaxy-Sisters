@@ -133,6 +133,7 @@ export class ChibiRig {
     this.blinkTimer = 2 + Math.random() * 2;
     this.blinkT = 0;
     this.hairSway = 0;
+    this.sisterIdx = 0;
 
     const lambert = (c) => new THREE.MeshLambertMaterial({ color: c });
     this.mats = {
@@ -365,6 +366,7 @@ export class ChibiRig {
   }
 
   setStyle(idx, variant = 0) {
+    this.sisterIdx = idx;
     const st = { ...SISTER_STYLES[idx], ...(SKIN_VARIANTS[idx][variant] || {}) };
     const M = this.mats;
     M.skin.color.setHex(st.skin);
@@ -427,14 +429,55 @@ export class ChibiRig {
       legTuck = state.velY > 0 ? 0.5 : 0.2;
       lean = -0.08;
     } else if (state.moving) {
-      this.walkPhase += delta * 11;
-      legSwing = Math.sin(this.walkPhase) * 0.7;
-      armSwing = -Math.sin(this.walkPhase) * 0.6;
-      bob = Math.abs(Math.sin(this.walkPhase)) * 0.06;
-      lean = 0.1;
+      if (this.sisterIdx === 1) {
+        // Stella: kleine, hüpfende Schritte (schnelle Frequenz, kurze Schritte, federnder Hopser)
+        this.walkPhase += delta * 16;
+        legSwing = Math.sin(this.walkPhase) * 0.48;
+        armSwing = -Math.sin(this.walkPhase) * 0.75;
+        armLift = 0.38;
+        bob = Math.abs(Math.sin(this.walkPhase)) * 0.18;
+        legTuck = Math.max(0, Math.sin(this.walkPhase)) * 0.22;
+        lean = 0.14;
+      } else if (this.sisterIdx === 2) {
+        // Sol: leicht schweben (sanft gleitendes Schweben über dem Boden)
+        this.walkPhase += delta * 6.5;
+        legSwing = Math.sin(this.walkPhase) * 0.18;
+        armSwing = Math.sin(this.walkPhase * 1.5) * 0.22;
+        armLift = 0.65 + Math.sin(this.walkPhase) * 0.12;
+        bob = 0.22 + Math.sin(this.walkPhase * 2) * 0.06;
+        lean = 0.18;
+      } else if (this.sisterIdx === 3) {
+        // Planeta: eleganter, aber zügiger Schritt (stolzer Vorwärtsschritt, feine Armhaltung)
+        this.walkPhase += delta * 13;
+        legSwing = Math.sin(this.walkPhase) * 0.78;
+        armSwing = -Math.sin(this.walkPhase) * 0.42;
+        armLift = 0.18;
+        bob = Math.abs(Math.sin(this.walkPhase)) * 0.038;
+        lean = 0.05;
+      } else {
+        // Luna: gyaru Laufstil (verspielter Hüftschwung, selbstbewusste Gestik, leichtes Kopfwackeln)
+        this.walkPhase += delta * 10.5;
+        legSwing = Math.sin(this.walkPhase) * 0.65;
+        armSwing = -Math.sin(this.walkPhase) * 0.75;
+        armLift = 0.26 + Math.sin(this.walkPhase * 0.5) * 0.08;
+        bob = Math.abs(Math.sin(this.walkPhase)) * 0.07;
+        lean = 0.08;
+        this.hips.rotation.y = Math.sin(this.walkPhase) * 0.22;
+        this.hips.rotation.z = Math.sin(this.walkPhase) * 0.08;
+        this.head.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.12;
+      }
     } else {
-      armSwing = Math.sin(t * 1.8) * 0.05;
-      bob = Math.sin(t * 2.2) * 0.012;
+      if (this.sisterIdx === 2) {
+        // Sol schwebt auch im Stehen sanft
+        bob = 0.16 + Math.sin(t * 2.8) * 0.04;
+        armSwing = Math.sin(t * 1.8) * 0.05;
+        armLift = 0.45 + Math.sin(t * 2) * 0.08;
+      } else {
+        armSwing = Math.sin(t * 1.8) * 0.05;
+        bob = Math.sin(t * 2.2) * 0.012;
+        this.hips.rotation.y = 0;
+        this.hips.rotation.z = 0;
+      }
       this.walkPhase = 0;
     }
 

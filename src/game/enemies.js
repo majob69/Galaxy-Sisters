@@ -73,6 +73,7 @@ export const enemyMethods = {
 
   // ---------- Slimes ----------
   updateSlimes(delta) {
+    if (!this.slimes || !this.slimes.length) return;
     const pp = this.playerGroup.position;
     const t = this.clock.elapsedTime;
     this.slimes.forEach(s => {
@@ -148,31 +149,11 @@ export const enemyMethods = {
 
   // ---------- Shadow wisps (night) ----------
   updateWisps(delta) {
-    const night = this.dayNight ? this.dayNight.night : 0;
-    const pp = this.playerGroup.position;
-    const t = this.clock.elapsedTime;
-
-    this.wispTimer -= delta;
-    if (night > 0.55 && this.wisps.length < WISP_CAP && this.wispTimer <= 0 && !this.isDowned) {
-      this.spawnWisp();
-      this.wispTimer = 5 + Math.random() * 4;
+    if (this.wisps && this.wisps.length) {
+      for (let i = this.wisps.length - 1; i >= 0; i--) this.removeWisp(i);
     }
-
-    for (let i = this.wisps.length - 1; i >= 0; i--) {
-      const w = this.wisps[i];
-      const u = w.userData;
-      const d = w.position.distanceTo(pp);
-
-      // Dawn dissolves them; so does wandering far away
-      if (night < 0.25 || d > 48) {
-        u.fade = (u.fade ?? 1) - delta * 1.5;
-        w.scale.setScalar(Math.max(0.01, u.fade));
-        if (u.fade <= 0) this.removeWisp(i);
-        continue;
-      }
-      if (u.petrifiedTimer > 0) {
-        u.petrifiedTimer -= delta;
-        continue;
+    return; // Kleine Nachtlichter / Wisps entfernt
+  },
       }
 
       const hunt = !this.isPlayerInvisible && !this.isDowned && d < 32;

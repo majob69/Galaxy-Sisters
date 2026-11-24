@@ -22,15 +22,12 @@ export const QUEST_DEFS = [
   { id: 'album', icon: '📖', name: 'Sammelalbum', hint: 'Blumen, Leuchtpilze und Fische (Album im Quest-Feld, Angeln mit F)', total: 17, world: 1, core: true },
   { id: 'builder', icon: '🏗️', name: 'Baumeisterin', hint: 'Baue das Obergeschoss und drei Gebäude auf dem Bauland', total: 4, world: 1 },
   { id: 'cook', icon: '🍳', name: 'Meisterköchin', hint: 'Entdecke alle Rezepte in der Pfanne (Inventar → Kochen)', total: 8, world: 1 },
-  { id: 'glaciel', icon: '❄️', name: 'Besiege Glaciel', hint: 'Der Frostgolem erwacht, sobald Vortox besiegt ist', total: 1, world: 2, core: true },
   { id: 'obbys', icon: '🧗', name: 'Schnee-Obbys', hint: 'Klettere auf die Frost-Spirale und die Gletscher-Sprünge', total: 2, world: 2 },
   { id: 'snowpuzzles', icon: '🧊', name: 'Rätsel im Schnee', hint: 'Löse das Nordlicht- und das Eisschiebe-Rätsel oben auf den Obbys', total: 2, world: 2 },
   { id: 'animals', icon: '🐾', name: 'Tierfreundin', hint: 'Streichle jede Tierart im Schnee und im Zauberwald', total: 9, world: 2 },
   { id: 'pet', icon: '🦊', name: 'Ein treuer Begleiter', hint: 'Füttere ein Tier mit seinem Lieblingsessen, bis es mitkommt', total: 1, world: 2 },
-  { id: 'morvanta', icon: '🦋', name: 'Besiege Morvanta', hint: 'Sie schläft im Zauberwald – das Portal öffnet sich nach allen Aufgaben im Himmelsgebirge', total: 1, world: 3, core: true },
   { id: 'lanterns', icon: '🏮', name: 'Laternen-Rätsel', hint: 'Bring alle sieben Laternen im Zauberwald zum Leuchten', total: 1, world: 3 },
-  { id: 'foes', icon: '🌿', name: 'Dornwichtel verscheuchen', hint: 'Vertreibe jeden Dornwichtel im Zauberwald einmal', total: 6, world: 3 },
-  { id: 'umbra', icon: '🏰', name: 'Befreie das Sternenschloss', hint: 'Besiege Umbra – alle vier Schwestern müssen ihre Siegel entzünden', total: 1, world: 4 }
+  { id: 'foes', icon: '🌿', name: 'Dornwichtel verscheuchen', hint: 'Vertreibe jeden Dornwichtel im Zauberwald einmal', total: 6, world: 3 }
 ];
 
 export const WORLD_NAMES = { 1: '🏔️ Himmelsgebirge', 2: '❄️ Schneewelt', 3: '🌲 Zauberwald', 4: '🏰 Sternenschloss' };

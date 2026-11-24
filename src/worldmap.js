@@ -148,10 +148,7 @@ export class WorldMap {
       add(0, 8, '⭐', 'Start');
       add(22, -20, '🏛️', 'Tempel');
       add(-14, -8, '🛖', 'Dorf');
-      add(g.market.center.x, g.market.center.z, '🛒', 'Markt');
       g.houses.houses.forEach(h => add(h.x, h.z, h.own ? '🏡' : '🏠', h.own ? h.name : ''));
-      if (!g.houses.view.built) add(g.houses.plot.x, g.houses.plot.z, '🏗️', 'Bauplatz');
-      add(g.houses.area.x, g.houses.area.z, '🧱', 'Bauland');
       add(g.stargate.center.x, g.stargate.center.z, '⭐', 'Sternen-Tor');
       add(g.shrine.center.x, g.shrine.center.z, '🔮', 'Schrein');
       add(32, 30, '👾', 'Vortox-Arena');

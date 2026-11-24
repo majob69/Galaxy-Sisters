@@ -495,31 +495,11 @@ export class Houses {
 
   // ---------- Building plot for your own house ----------
   buildPlot() {
-    const g = this.game;
-    const { x, z } = this.plot;
-    const y = g.getTerrainHeight(x, z);
     this.plotGroup = new THREE.Group();
-    this.plotGroup.position.set(x, y, z);
-    this.addPlotMarker(this.plotGroup, '🏗️ Bauplatz');
-    g.scene.add(this.plotGroup);
   }
 
   addPlotMarker(group, label) {
-    const stake = new THREE.MeshLambertMaterial({ color: 0x8d5a34 });
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => {
-      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.0, 6), stake);
-      s.position.set(a * W / 2, 0.5, b * D / 2);
-      group.add(s);
-    });
-    const rope = new THREE.Mesh(new THREE.TorusGeometry(1, 0.02, 4, 4), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
-    rope.scale.set(W / 2 * 1.414, D / 2 * 1.414, 1);
-    rope.rotation.set(Math.PI / 2, 0, Math.PI / 4);
-    rope.position.y = 0.9;
-    group.add(rope);
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(label), transparent: true, depthWrite: false }));
-    sign.scale.set(2.6, 0.65, 1);
-    sign.position.set(0, 2.2, D / 2 + 0.6);
-    group.add(sign);
+    // Grundstücke vor den Häusern entfernt
   }
 
   missingMaterials(cost = BUILD_COST) {
@@ -650,23 +630,7 @@ export class Houses {
 
   // ---------- Building land: five plots for more buildings ----------
   buildLand() {
-    const g = this.game;
-    const { x: cx, z: cz } = this.area;
-    this.plots = PLOT_OFFSETS.map(([ox, oz], i) => {
-      const x = cx + ox;
-      const z = cz + oz;
-      const ground = Math.max(...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([a, b]) => g.getTerrainHeight(x + a * 3, z + b * 3)));
-      const marker = new THREE.Group();
-      marker.position.set(x, g.getTerrainHeight(x, z), z);
-      this.addPlotMarker(marker, `🏗️ Bauland ${i + 1}`);
-      g.scene.add(marker);
-      return { i, x, z, y: ground, marker, built: null };
-    });
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture('🧱 Bauland'), transparent: true, depthWrite: false }));
-    sign.scale.set(3.4, 0.85, 1);
-    sign.position.set(cx, g.getTerrainHeight(cx, cz + 13) + 3.2, cz + 13);
-    g.scene.add(sign);
-
+    this.plots = [];
   }
 
   placeStructure(plot, id) {
@@ -810,10 +774,6 @@ export class Houses {
       const dc = Math.hypot(pp.x - h.chestPos.x, pp.z - h.chestPos.z);
       if (dc < 2.0 && level(h.floorY)) consider(dc, h.own ? '📦 Vorratstruhe' : '🧰 Truhe öffnen', () => (h.own ? this.openStorage() : this.openChest(h)));
     });
-    if (!this.view.built) {
-      const dp = Math.hypot(pp.x - this.plot.x, pp.z - this.plot.z);
-      if (dp < 5) consider(dp, '🏗️ Haus bauen', () => this.tryBuild());
-    }
     const own = this.ownHouse;
     if (own && this.view.floor2.stage < 3) {
       const dd = Math.hypot(pp.x - own.doorPos.x, pp.z - own.doorPos.z);

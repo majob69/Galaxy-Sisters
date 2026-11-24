@@ -54,69 +54,9 @@ export const creatureMethods = {
   },
 
 
-  // Slime packs around the valley (positions come from the seeded RNG, so every player has the same ones)
+  // Slimes entfernt
   spawnMinorSlimes() {
-    const packs = [
-      { x: 10, z: -2, n: 3, line: true },
-      { x: -32, z: -30, n: 4 },
-      { x: 48, z: -42, n: 4 },
-      { x: -58, z: 22, n: 3 },
-      { x: 18, z: 62, n: 4 },
-      { x: -22, z: 58, n: 3 }
-    ];
-    const spots = [];
-    packs.forEach(pack => {
-      for (let i = 0; i < pack.n; i++) {
-        let sx = pack.x + i * 5;
-        let sz = pack.z - i * 4;
-        if (!pack.line) {
-          for (let tries = 0; tries < 14; tries++) {
-            const ang = Math.random() * Math.PI * 2;
-            const r = 1.5 + Math.random() * 4.5;
-            sx = pack.x + Math.cos(ang) * r;
-            sz = pack.z + Math.sin(ang) * r;
-            const sy0 = this.getTerrainHeight(sx, sz);
-            if (!this.isNearWater(sx, sz, 1.5) && !this.checkWallCollision(sx, sz, 0.9, sy0)) break;
-          }
-        }
-        spots.push({ x: sx, z: sz });
-      }
-    });
-
-    spots.forEach(spot => {
-      const slime = new THREE.Group();
-      const slimeMat = new THREE.MeshLambertMaterial({ color: 0x80ed99, transparent: true, opacity: 0.85 });
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 12), slimeMat);
-      body.position.y = 0.7;
-      body.scale.set(1, 0.8, 1);
-      slime.add(body);
-
-      const shine = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false })
-      );
-      shine.position.set(-0.28, 0.42, 0.45);
-      shine.scale.set(1, 0.6, 0.4);
-      body.add(shine);
-      // Face sits on the body surface and squishes along with it
-      const slimeFace = addAnimeFace(body, { center: new THREE.Vector3(0, 0.05, 0), radius: 0.71, spread: 0.34, eyeSize: 0.15, iris: 0x1f7a3a, brows: true });
-      if (!this.creatureFaces) this.creatureFaces = [];
-      this.creatureFaces.push(slimeFace);
-
-      const sx = spot.x;
-      const sz = spot.z;
-      const sy = this.getTerrainHeight(sx, sz);
-      slime.position.set(sx, sy, sz);
-      slime.userData = {
-        hp: 30,
-        maxHp: 30,
-        basePos: slime.position.clone(),
-        alive: true,
-        groundY: sy
-      };
-      this.slimes.push(slime);
-      this.scene.add(slime);
-    });
+    this.slimes = [];
   },
 
 

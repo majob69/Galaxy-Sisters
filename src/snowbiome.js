@@ -42,12 +42,7 @@ export class SnowBiome {
   constructor(game) {
     this.game = game;
     this.group = new THREE.Group();
-    this.buildIgloos();
-    this.buildSnowmen();
-    this.buildFirs();
-    this.buildSnowfall();
-    // igloos, snowmen and firs never move: a handful of draw calls instead of ~150
-    game.scene.add(bakeStaticGroup(this.group));
+    // Winterbiom entfernt
   }
 
   // Dry, snowy ground away from the arena ring
@@ -213,15 +208,6 @@ export class SnowBiome {
   }
 
   update() {
-    const g = this.game;
-    const cam = g.camera.position;
-    // snow falls while the camera is over the biome, fading in at its border
-    const amount = snowAt(cam.x, cam.z);
-    this.flakes.visible = amount > 0.02;
-    if (this.flakes.visible) {
-      this.snowMat.uniforms.uTime.value = g.clock.elapsedTime;
-      this.snowMat.uniforms.uCenter.value.copy(cam);
-      this.snowMat.uniforms.uOpacity.value = amount * 0.9;
-    }
+    // Winterbiom entfernt
   }
 }

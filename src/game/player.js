@@ -165,8 +165,10 @@ export const playerMethods = {
 
 
   playFootstep(moveStep) {
+    if (this.activeSisterIdx === 2) return; // Sol schwebt über dem Boden
     this.stepDistance = (this.stepDistance || 0) + moveStep;
-    const stride = this.isSwimming ? 2.2 : 1.15;
+    const baseStride = this.activeSisterIdx === 1 ? 0.75 : 1.15; // Stella macht kleine Schritte
+    const stride = this.isSwimming ? 2.2 : baseStride;
     if (this.stepDistance < stride) return;
     this.stepDistance = 0;
     if (this.isSwimming) {

@@ -43,76 +43,13 @@ export class Market {
   }
 
   build() {
-    const g = this.game;
-    const { x: cx, z: cz } = this.center;
-    // stalls in a gentle arc, facing the start of the valley
-    const face = Math.atan2(0 - cx, 8 - cz);
-    const wood = new THREE.MeshLambertMaterial({ color: 0xa8713f, flatShading: true });
-    const woodDark = new THREE.MeshLambertMaterial({ color: 0x7a4f2a, flatShading: true });
-    STALLS.forEach((def, i) => {
-      const off = (i - 1) * 5.2;
-      const x = cx + Math.cos(face) * off;
-      const z = cz - Math.sin(face) * off;
-      const y = g.getTerrainHeight(x, z);
-      const stall = new THREE.Group();
-      stall.position.set(x, y, z);
-      stall.rotation.y = face;
-      // counter
-      const counter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.0, 1.0), wood);
-      counter.position.set(0, 0.5, 0.6);
-      counter.castShadow = true;
-      stall.add(counter);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 1.2), woodDark);
-      top.position.set(0, 1.05, 0.6);
-      stall.add(top);
-      // posts and striped awning
-      [-1.55, 1.55].forEach(px => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 6), woodDark);
-        post.position.set(px, 1.4, 1.05);
-        stall.add(post);
-        const back = post.clone();
-        back.position.z = -0.6;
-        stall.add(back);
-      });
-      const awning = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.0), new THREE.MeshLambertMaterial({ map: awningTexture(def.awning[0], def.awning[1]), side: THREE.DoubleSide }));
-      awning.position.set(0, 2.85, 0.25);
-      awning.rotation.x = -Math.PI / 2 + 0.35;
-      stall.add(awning);
-      // goods on the counter
-      def.items.slice(0, 5).forEach((id, k) => {
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(ITEMS[id].icon), transparent: true, depthWrite: false }));
-        sprite.scale.setScalar(0.5);
-        sprite.position.set(-1.2 + k * 0.6, 1.38, 0.65);
-        stall.add(sprite);
-      });
-      // sign
-      const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTex(def.name), transparent: true, depthWrite: false }));
-      sign.scale.set(2.6, 0.65, 1);
-      sign.position.set(0, 3.55, 0.6);
-      stall.add(sign);
-      // shopkeeper behind the counter
-      const keeper = createCritter(def.keeper, { scale: 1.05, accessory: def.id === 'magic' ? 'hat' : 'apron' });
-      keeper.position.set(0, 0, -0.25);
-      keeper.userData.baseY = 0;
-      stall.add(keeper);
-      this.group.add(stall);
-      g.colliders.push({ type: 'cylinder', x, z, radius: 1.6, minY: y - 1, maxY: y + 3 });
-      // the spot in front of the counter where the player talks to the keeper
-      const front = new THREE.Vector3(x + Math.sin(face) * 1.9, y, z + Math.cos(face) * 1.9);
-      this.stalls.push({ def, x, z, front, keeper, group: stall });
-    });
+    // Marktstände entfernt
+    this.stalls = [];
   }
 
   // Interact-key provider
   getInteraction() {
-    const pp = this.game.playerGroup.position;
-    let best = null;
-    let bd = RANGE;
-    this.stalls.forEach(s => {
-      const d = Math.hypot(pp.x - s.front.x, pp.z - s.front.z);
-      if (d < bd) { bd = d; best = s; }
-    });
-    return best ? { dist: bd, label: `🛒 ${best.def.name} (${best.def.owner})`, action: () => this.openShop(best) } : null;
+    return null;
   }
 
   update(delta) {

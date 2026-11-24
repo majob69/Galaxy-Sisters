@@ -1,0 +1,2078 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Kira ✦ 3D Chibi Sternen-Dämonin (Spielfigur Showcase & Playable Demo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg-gradient: radial-gradient(circle at 50% 20%, #252238 0%, #151322 60%, #0d0b16 100%);
+      --accent: #ff8552;
+      --accent-glow: rgba(255, 133, 82, 0.45);
+      --card-bg: rgba(30, 27, 46, 0.78);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --text: #f5f4fa;
+      --text-muted: #a6a3be;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Quicksand', -apple-system, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text);
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+
+    #webgl-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      outline: none;
+    }
+
+    /* UI Overlay Layer */
+    .ui-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 22px;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Glass Panels */
+    .glass-panel {
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Header */
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      max-width: 1100px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .char-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .char-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ff8552, #8b3a72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      box-shadow: 0 4px 16px var(--accent-glow);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .char-info h1 {
+      font-family: 'Quicksand', sans-serif;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+    }
+
+    .char-info p {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Mode Tabs */
+    .mode-tabs {
+      display: flex;
+      gap: 6px;
+      background: rgba(18, 15, 28, 0.7);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .tab-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #ff8552, #e65c40);
+      color: #fff;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    /* Side Panels Container */
+    .main-body {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      width: 100%;
+      height: 100%;
+      margin: 14px 0;
+      position: relative;
+    }
+
+    /* Left Control Sidebar */
+    .sidebar-controls {
+      width: 290px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: calc(100vh - 160px);
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--accent);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .anim-btn {
+      background: rgba(45, 41, 68, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      padding: 10px 8px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s;
+    }
+
+    .anim-btn span.emoji {
+      font-size: 18px;
+    }
+
+    .anim-btn:hover {
+      background: rgba(65, 59, 98, 0.85);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+    }
+
+    .anim-btn.active {
+      background: linear-gradient(135deg, rgba(255, 133, 82, 0.3), rgba(220, 80, 50, 0.3));
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    /* Light presets */
+    .light-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .mini-icon-btn {
+      background: rgba(45, 41, 68, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 7px 4px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.2s;
+    }
+
+    .mini-icon-btn:hover {
+      background: rgba(75, 69, 110, 0.8);
+    }
+
+    .mini-icon-btn.active {
+      border-color: var(--accent);
+      background: rgba(255, 133, 82, 0.25);
+    }
+
+    /* Right Reference Comparison Panel */
+    .ref-panel {
+      width: 250px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .ref-img-wrapper {
+      width: 100%;
+      height: 230px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      position: relative;
+      border: 2px solid rgba(255, 133, 82, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ref-img-wrapper img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .ref-tag {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(20, 18, 30, 0.85);
+      backdrop-filter: blur(6px);
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ff8552;
+    }
+
+    .features-list {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .features-list li {
+      list-style: none;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .features-list li::before {
+      content: '✦';
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    /* Bottom HUD / Playable Bar */
+    .bottom-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .hud-card {
+      padding: 10px 22px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .score-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 215, 0, 0.2);
+      border: 1px solid rgba(255, 215, 0, 0.4);
+      padding: 5px 12px;
+      border-radius: 12px;
+      color: #ffd700;
+      font-size: 14px;
+    }
+
+    /* On-Screen Touch Controls (Mobile) */
+    .touch-controls {
+      display: none;
+      position: absolute;
+      bottom: 24px;
+      left: 0;
+      width: 100%;
+      padding: 0 30px;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .touch-btn {
+      width: 65px;
+      height: 65px;
+      border-radius: 50%;
+      background: rgba(30, 27, 46, 0.85);
+      border: 2px solid var(--accent);
+      color: #fff;
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      active { transform: scale(0.92); }
+    }
+
+    /* Helpful tooltip / hint */
+    .control-hint {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 18, 30, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .kbd {
+      background: rgba(255, 255, 255, 0.15);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    /* Floating magical stars */
+    .sparkle-text {
+      background: linear-gradient(135deg, #ffd35c, #ff8552);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.1);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 3px;
+    }
+
+    @media (max-width: 860px) {
+      .ref-panel { display: none; }
+      .sidebar-controls { width: 230px; }
+      .header-bar { flex-direction: column; gap: 8px; padding: 10px 14px; }
+      .char-title-wrap { width: 100%; justify-content: center; }
+      .mode-tabs { width: 100%; justify-content: center; }
+      .touch-controls { display: flex; }
+      .control-hint { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+  <!-- Three.js 3D Canvas -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- Interactive UI Overlay -->
+  <div class="ui-layer">
+
+    <!-- Top Header Navigation -->
+    <header class="header-bar glass-panel interactive">
+      <div class="char-title-wrap">
+        <div class="char-badge">😈</div>
+        <div class="char-info">
+          <h1>Kira <span class="sparkle-text">✦ Sternen-Dämonin</span></h1>
+          <p>3D-Chibi Spielfigur • Prozedurale Modellierung &amp; Animationen</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="mode-tabs">
+        <button id="mode-showcase" class="tab-btn active" title="360° Inspektor &amp; Posen">
+          <span>🔍</span> 3D-Inspektor
+        </button>
+        <button id="mode-playable" class="tab-btn" title="Direkt als Spielfigur in einer 3D-Welt steuern">
+          <span>🎮</span> Spiel-Modus
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Body / Panels -->
+    <main class="main-body">
+
+      <!-- Left Controls Panel -->
+      <aside class="sidebar-controls glass-panel interactive">
+        
+        <div>
+          <div class="section-title">🎬 Animationen</div>
+          <div class="btn-grid">
+            <button class="anim-btn active" data-anim="idle">
+              <span class="emoji">🫧</span>
+              <span>Schweben</span>
+            </button>
+            <button class="anim-btn" data-anim="walk">
+              <span class="emoji">🏃</span>
+              <span>Laufen</span>
+            </button>
+            <button class="anim-btn" data-anim="jump">
+              <span class="emoji">🦘</span>
+              <span>Hüpfen</span>
+            </button>
+            <button class="anim-btn" data-anim="wave">
+              <span class="emoji">👋</span>
+              <span>Winken</span>
+            </button>
+            <button class="anim-btn" data-anim="shy">
+              <span class="emoji">🙈</span>
+              <span>Schüchtern</span>
+            </button>
+            <button class="anim-btn" data-anim="magic">
+              <span class="emoji">🪄</span>
+              <span>Zauber</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">💡 Atmosphäre &amp; Licht</div>
+          <div class="light-grid">
+            <button class="mini-icon-btn active" data-light="sunset" title="Magischer Sonnenuntergang">
+              <span>🌅</span><span>Abend</span>
+            </button>
+            <button class="mini-icon-btn" data-light="day" title="Heller Studiotag">
+              <span>☀️</span><span>Tag</span>
+            </button>
+            <button class="mini-icon-btn" data-light="night" title="Galaktische Nacht">
+              <span>🌌</span><span>Nacht</span>
+            </button>
+            <button class="mini-icon-btn" data-light="neon" title="Cyberpunk Neon Glow">
+              <span>🔮</span><span>Neon</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">⚙️ Kamera &amp; Ansicht</div>
+          <div class="btn-grid">
+            <button id="btn-autorotate" class="anim-btn" style="flex-direction: row; justify-content: center; gap: 6px;">
+              <span>🔄</span><span>360° Drehen</span>
+            </button>
+            <button id="btn-wireframe" class="anim-btn" style="flex-direction: row; justify-content: center; gap: 6px;">
+              <span>📐</span><span>Drahtgitter</span>
+            </button>
+          </div>
+          <button id="btn-reset-cam" class="anim-btn" style="width: 100%; margin-top: 8px; flex-direction: row; justify-content: center; gap: 6px;">
+            <span>🎯</span><span>Kamera zentrieren</span>
+          </button>
+        </div>
+
+        <div style="font-size: 11.5px; color: var(--text-muted); line-height: 1.4; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
+          💡 <b>Interaktion:</b> Die Augen folgen deinem Cursor! Klicke und ziehe mit der Maus, um die 3D-Figur von allen Seiten zu betrachten.
+        </div>
+
+      </aside>
+
+      <!-- Right Reference Image Comparison Panel -->
+      <aside class="ref-panel glass-panel interactive">
+        <div class="section-title">🖼️ 2D Vorlage vs. 3D Modell</div>
+        <div class="ref-img-wrapper">
+          <div class="ref-tag">Original Artwork</div>
+          <img src="chibi_reference.png" alt="Original Chibi Vorlage" onerror="this.onerror=null; this.src='https://majob69.github.io/Galaxy-Sisters/public/intro.jpg';">
+        </div>
+        <ul class="features-list">
+          <li><b>Funkelnde Augen:</b> Diamant-Textur &amp; Stern-Pupillen</li>
+          <li><b>Dämonenhörner:</b> Umlaufende Halos &amp; Mini-Sterne</li>
+          <li><b>Stern-Fühler:</b> 3D-Sterne über dem Haar</li>
+          <li><b>Kimono-Hoodie:</b> Übergroße Ärmel &amp; Kachel-Bordüre</li>
+          <li><b>Schweif:</b> Geschwungener Schweif mit Flossen-Spitze</li>
+          <li><b>Amulett:</b> Stern-Siegel auf der Brust</li>
+        </ul>
+      </aside>
+
+    </main>
+
+    <!-- Bottom Controls & Hints -->
+    <footer class="bottom-bar">
+      <!-- HUD Card for Playable Mode -->
+      <div id="playable-hud" class="hud-card glass-panel interactive" style="display: none;">
+        <div class="score-badge">
+          <span>⭐</span> Sterne: <span id="star-count">0</span> / 12
+        </div>
+        <div style="color: var(--text-muted);">
+          Steuerung: <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> zum Laufen, <span class="kbd">Leertaste</span> zum Springen!
+        </div>
+      </div>
+
+      <!-- Hint for Inspector Mode -->
+      <div id="inspector-hint" class="control-hint interactive">
+        <span>🖱️ <b>Maus links:</b> Drehen</span>
+        <span>•</span>
+        <span><b>Mausrad:</b> Zoom</span>
+        <span>•</span>
+        <span><b>Maus rechts:</b> Verschieben</span>
+        <span>•</span>
+        <span><b>Touch:</b> Wischen &amp; Pinch</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Mobile Touch On-Screen Controls -->
+  <div id="touch-ui" class="touch-controls">
+    <div id="touch-dpad" class="touch-btn">🕹️</div>
+    <div id="touch-jump" class="touch-btn">⬆️</div>
+  </div>
+
+  <!-- Main 3D Three.js Engine & Chibi Character Code -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. PROCEDURAL TEXTURES (Eyes with Diamond Sparkle, Brick Trim, Tail Fin)
+    // =========================================================================
+
+    // Helper to create slightly curved eye mesh wrapping naturally around the head sphere
+    function createCurvedEyeMesh(sizeX, sizeY, radius, mat) {
+      const geo = new THREE.PlaneGeometry(sizeX, sizeY, 8, 8);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const curveZ = -((x * x) / (4.5 * radius) + (y * y) / (5.0 * radius));
+        pos.setZ(i, curveZ);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 40;
+      return mesh;
+    }
+
+    // Generates the striking diamond/star anime eyes matching the drawing
+    function createChibiEyeTexture(side = 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 512, 512);
+
+      const cx = 256;
+      const cy = 256;
+
+      // Sclera (White eye background with soft top shading)
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 175, 210, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      // Top eyelid shadow on sclera
+      const scleraShadow = ctx.createLinearGradient(0, cy - 210, 0, cy - 40);
+      scleraShadow.addColorStop(0, '#d2cfdc');
+      scleraShadow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = scleraShadow;
+      ctx.fill();
+      ctx.restore();
+
+      // Iris Base (Clipped to Sclera)
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 10, 155, 195, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Soft Charcoal-to-Silver Gradient
+      const grad = ctx.createLinearGradient(0, cy - 180, 0, cy + 180);
+      grad.addColorStop(0, '#353540');
+      grad.addColorStop(0.35, '#727280');
+      grad.addColorStop(0.7, '#c2c2ce');
+      grad.addColorStop(1, '#ffffff');
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - 200, cy - 200, 400, 400);
+
+      // Diamond/Crystal sparkling facets (just like in the artwork!)
+      const facetCoords = [
+        [-60, -80, -20, -110, -10, -60],
+        [-20, -110, 30, -110, 10, -60],
+        [30, -110, 70, -80, 50, -50],
+        [70, -80, 90, -30, 60, -10],
+        [90, -30, 80, 40, 50, 30],
+        [80, 40, 50, 90, 20, 60],
+        [50, 90, -10, 100, 0, 60],
+        [-10, 100, -70, 70, -40, 40],
+        [-70, 70, -90, 20, -60, 0],
+        [-90, 20, -80, -40, -50, -30],
+        // Inner facets
+        [-10, -60, 10, -60, 0, -20],
+        [10, -60, 50, -50, 30, -10],
+        [50, -50, 60, -10, 30, 10],
+        [60, -10, 50, 30, 20, 20],
+        [50, 30, 20, 60, 0, 30],
+        [20, 60, 0, 60, -20, 30],
+        [0, 60, -40, 40, -30, 10],
+        [-40, 40, -60, 0, -30, -10],
+        [-60, 0, -50, -30, -10, -20]
+      ];
+
+      const facetShades = [
+        '#ffffff', '#ebebee', '#d5d5dd', '#babac4', '#8c8c98',
+        '#f9f9fc', '#e6e6ec', '#c6c6d2', '#787884', '#ffffff'
+      ];
+
+      facetCoords.forEach((pts, i) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + pts[0], cy + pts[1]);
+        ctx.lineTo(cx + pts[2], cy + pts[3]);
+        ctx.lineTo(cx + pts[4], cy + pts[5]);
+        ctx.closePath();
+        ctx.fillStyle = facetShades[i % facetShades.length];
+        ctx.globalAlpha = 0.9;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1.0;
+
+      // Dark Star Pupil in center (★)
+      ctx.fillStyle = '#100e16';
+      ctx.beginPath();
+      const outerR = 52;
+      const innerR = 24;
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r + 4;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Radiant White Highlight Crescents (top-left and bottom-right)
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 16;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(cx - 25, cy - 75, 75, 22, -0.15, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(cx + 30, cy + 85, 65, 18, 0.1, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore(); // remove clip
+
+      // Bold anime eyeliner & winged flick
+      ctx.strokeStyle = '#18151f';
+      ctx.fillStyle = '#18151f';
+      ctx.lineWidth = 32;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 182, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+
+      const outerX = side === 1 ? cx + 155 : cx - 155;
+      const flickTipX = side === 1 ? cx + 230 : cx - 230;
+      ctx.beginPath();
+      ctx.moveTo(outerX, cy - 90);
+      ctx.quadraticCurveTo(flickTipX - (side * 15), cy - 135, flickTipX, cy - 155);
+      ctx.lineWidth = 26;
+      ctx.stroke();
+
+      // Lower delicate lash line & accents
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 10, 178, Math.PI * 0.22, Math.PI * 0.44);
+      ctx.stroke();
+
+      const lowerX = side === 1 ? cx - 35 : cx + 35;
+      ctx.beginPath();
+      ctx.moveTo(lowerX, cy + 185);
+      ctx.lineTo(lowerX - (side * 18), cy + 215);
+      ctx.stroke();
+
+      // Eyebrow above eye
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = '#4a2c1a';
+      ctx.beginPath();
+      ctx.moveTo(cx - (side * 80), cy - 220);
+      ctx.quadraticCurveTo(cx, cy - 240, cx + (side * 90), cy - 215);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // Brick / Checkered Terracotta Texture for trims
+    function createBrickTrimTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#cc754a';
+      ctx.fillRect(0, 0, 256, 128);
+
+      const rows = 2;
+      const cols = 8;
+      const rh = 128 / rows;
+      const cw = 256 / cols;
+
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (cw / 2);
+        for (let c = -1; c <= cols + 1; c++) {
+          const x = c * cw + offset;
+          const y = r * rh;
+          const grad = ctx.createLinearGradient(x, y, x, y + rh);
+          grad.addColorStop(0, '#e58a5e');
+          grad.addColorStop(0.3, '#d1784d');
+          grad.addColorStop(1, '#a85b34');
+          ctx.fillStyle = grad;
+          ctx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+        }
+      }
+
+      ctx.strokeStyle = '#28150f';
+      ctx.lineWidth = 5;
+      for (let r = 0; r <= rows; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * rh);
+        ctx.lineTo(256, r * rh);
+        ctx.stroke();
+      }
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (cw / 2);
+        for (let c = -1; c <= cols + 1; c++) {
+          const x = c * cw + offset;
+          ctx.beginPath();
+          ctx.moveTo(x, r * rh);
+          ctx.lineTo(x, (r + 1) * rh);
+          ctx.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 1);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Marbled Tail Fin Texture
+    function createTailFinTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#2d3542';
+      ctx.fillRect(0, 0, 256, 256);
+
+      ctx.strokeStyle = 'rgba(215, 222, 235, 0.45)';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 70; i++) {
+        const y = Math.random() * 256;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(80, y + (Math.random() - 0.5) * 60, 160, y + (Math.random() - 0.5) * 60, 256, y + (Math.random() - 0.5) * 40);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 35; i++) {
+        const y = Math.random() * 256;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(90, y + (Math.random() - 0.5) * 30, 180, y + (Math.random() - 0.5) * 30, 256, y + (Math.random() - 0.5) * 20);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // 2D Extruded Star Geometry Helper
+    function createStarShape(points, outerR, innerR) {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < points * 2; i++) {
+        const a = (i * Math.PI) / points - Math.PI / 2;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      return shape;
+    }
+
+
+    // =========================================================================
+    // 2. CHIBI DEMON SISTER 3D RIG CLASS
+    // =========================================================================
+
+    export class ChibiDemonRig {
+      constructor() {
+        this.group = new THREE.Group();
+        this.time = 0;
+        this.animState = 'idle';
+        this.animTimer = 0;
+        this.walkPhase = 0;
+        this.blinkTimer = 2.5 + Math.random() * 2;
+        this.blinkT = 0;
+
+        // Shared materials
+        this.brickTex = createBrickTrimTexture();
+        this.tailTex = createTailFinTexture();
+
+        const lambert = (c, em = 0x000000, emI = 0) => new THREE.MeshLambertMaterial({ color: c, emissive: em, emissiveIntensity: emI });
+        const standard = (c, r = 0.4, m = 0.1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+
+        this.mats = {
+          skin: lambert(0xe6a982, 0xa04e30, 0.10),
+          hair: standard(0x7b4a2a, 0.5, 0.05),
+          hairShade: standard(0x57321b, 0.6, 0.05),
+          hairHighlight: standard(0xaa6f45, 0.35, 0.1),
+          horn: standard(0x18161d, 0.25, 0.25),
+          halo: lambert(0xff7542, 0xff5522, 0.9),
+          star: standard(0xff7f50, 0.3, 0.2),
+          starGlow: new THREE.MeshBasicMaterial({ color: 0xff8c5a }),
+          sweater: standard(0x424a58, 0.65, 0.05),
+          sweaterDark: standard(0x323945, 0.7, 0.05),
+          trim: new THREE.MeshStandardMaterial({ map: this.brickTex, roughness: 0.5 }),
+          talisman: standard(0x1a1820, 0.3, 0.4),
+          socks: standard(0x424a58, 0.65, 0.05),
+          tail: standard(0x23262d, 0.4, 0.1),
+          tailFin: new THREE.MeshStandardMaterial({ map: this.tailTex, roughness: 0.4, side: THREE.DoubleSide }),
+          blush: new THREE.MeshBasicMaterial({ color: 0xff7b68, transparent: true, opacity: 0.45, depthWrite: false }),
+          whiteShine: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })
+        };
+
+        this.starsGlow = [];
+        this.halos = [];
+        this.tailSegments = [];
+
+        this.buildBody();
+        this.buildHead();
+      }
+
+      mesh(geo, mat, parent, x = 0, y = 0, z = 0, castShadow = true) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.castShadow = castShadow;
+        m.receiveShadow = true;
+        parent.add(m);
+        return m;
+      }
+
+      buildBody() {
+        const M = this.mats;
+
+        // Root Hips
+        this.hips = new THREE.Group();
+        this.hips.position.y = 0.88;
+        this.group.add(this.hips);
+
+        // Slender legs in slate socks with visible fair thighs
+        this.legs = [-1, 1].map(side => {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 0.11, -0.04, 0);
+          this.hips.add(pivot);
+
+          // Fair-skinned upper thigh (visible beneath the skirt hem, exactly as in artwork)
+          this.mesh(new THREE.CylinderGeometry(0.066, 0.070, 0.16, 14), M.skin, pivot, 0, -0.10, 0);
+
+          // Sock upper brick trim band
+          this.mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.06, 16), M.trim, pivot, 0, -0.20, 0);
+
+          // Slender chibi leg in slate socks
+          const leg = this.mesh(new THREE.CapsuleGeometry(0.070, 0.26, 6, 12), M.socks, pivot, 0, -0.34, 0);
+          leg.rotation.z = side * 0.03;
+
+          // Cute rounded pigeon-toed foot
+          const foot = this.mesh(new THREE.SphereGeometry(0.095, 12, 10), M.socks, pivot, 0, -0.52, 0.05);
+          foot.scale.set(1.0, 0.75, 1.4);
+          foot.rotation.y = side * -0.12;
+
+          pivot.userData.side = side;
+          return pivot;
+        });
+
+        // Torso / Petite Oversized Kimono Sweater (Slender & Elegant)
+        this.torso = new THREE.Group();
+        this.torso.position.y = 0.04;
+        this.hips.add(this.torso);
+
+        // Sweater bell bottom / skirt shape (Petite silhouette)
+        const skirtProfile = [
+          new THREE.Vector2(0.28, -0.24),
+          new THREE.Vector2(0.33, -0.18),
+          new THREE.Vector2(0.31, -0.05),
+          new THREE.Vector2(0.25, 0.14),
+          new THREE.Vector2(0.19, 0.26),
+          new THREE.Vector2(0.16, 0.34)
+        ];
+        this.skirt = this.mesh(new THREE.LatheGeometry(skirtProfile, 22), M.sweater, this.torso, 0, 0, 0);
+
+        // Sweater Bottom Hem with Terracotta Brick Border
+        const hem = this.mesh(new THREE.TorusGeometry(0.32, 0.032, 8, 28), M.trim, this.torso, 0, -0.21, 0);
+        hem.rotation.x = Math.PI / 2;
+
+        // Torso Chest Body (Slender chibi bodice)
+        this.chest = this.mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.38, 18), M.sweater, this.torso, 0, 0.22, 0);
+
+        // Waist Sash / Brick Border
+        const waistSash = this.mesh(new THREE.TorusGeometry(0.225, 0.030, 8, 24), M.trim, this.torso, 0, 0.06, 0);
+        waistSash.rotation.x = Math.PI / 2;
+
+        // Short, slender neck (only a small sliver visible, like the 2D artwork)
+        this.neck = this.mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.14, 16), M.skin, this.torso, 0, 0.43, 0.01);
+
+        // Throat & upper chest skin visible inside open V-neck
+        this.mesh(new THREE.CylinderGeometry(0.075, 0.095, 0.22, 14), M.skin, this.torso, 0, 0.34, 0.11);
+
+        // V-Neck / Kimono Cross Collar Brick Trim (Open neckline showing throat & collarbone)
+        const collarLeft = this.mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.28, 8), M.trim, this.torso, -0.062, 0.33, 0.18);
+        collarLeft.rotation.set(-0.35, 0.1, 0.65);
+        const collarRight = this.mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.28, 8), M.trim, this.torso, 0.062, 0.33, 0.18);
+        collarRight.rotation.set(-0.35, -0.1, -0.65);
+
+        // Chest Talisman: Black Six-pointed Star (Hexagram)
+        this.talismanGroup = new THREE.Group();
+        this.talismanGroup.position.set(0, 0.18, 0.25);
+        this.torso.add(this.talismanGroup);
+
+        const hexShape = createStarShape(6, 0.075, 0.04);
+        const hexGeo = new THREE.ExtrudeGeometry(hexShape, { depth: 0.015, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005 });
+        const hexMesh = new THREE.Mesh(hexGeo, M.talisman);
+        hexMesh.rotation.z = Math.PI / 6;
+        this.talismanGroup.add(hexMesh);
+
+        // Hanging talisman cords
+        const cord = this.mesh(new THREE.TorusGeometry(0.10, 0.010, 6, 16, Math.PI * 0.9), M.talisman, this.torso, 0, 0.28, 0.20);
+        cord.rotation.z = Math.PI;
+
+        // Flared Drooping Bell Sleeves ("Sweater Paws") from petite shoulders
+        this.arms = [-1, 1].map(side => {
+          const armPivot = new THREE.Group();
+          armPivot.position.set(side * 0.25, 0.36, 0.01);
+          this.torso.add(armPivot);
+
+          // Sleeve Upper
+          const sleeveTop = this.mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.28, 16), M.sweater, armPivot, side * 0.04, -0.13, 0);
+          sleeveTop.rotation.z = side * -0.18;
+
+          // Sleeve Bell Flared Lower (Drooping over hands)
+          const sleeveFlared = this.mesh(new THREE.ConeGeometry(0.18, 0.34, 18, 1, true), M.sweater, armPivot, side * 0.08, -0.34, 0.03);
+          sleeveFlared.rotation.set(0.12, 0, side * -0.12);
+
+          // Wide Sleeve Cuff Brick Trim
+          const cuff = this.mesh(new THREE.TorusGeometry(0.16, 0.028, 8, 20), M.trim, sleeveFlared, 0, -0.15, 0);
+          cuff.rotation.x = Math.PI / 2;
+
+          armPivot.userData.side = side;
+          return armPivot;
+        });
+
+        // 3D Demon Tail with Joint Chain and Flared Crest
+        this.buildTail();
+      }
+
+      buildTail() {
+        const M = this.mats;
+        this.tailRoot = new THREE.Group();
+        this.tailRoot.position.set(-0.06, -0.05, -0.32);
+        this.hips.add(this.tailRoot);
+
+        let parentNode = this.tailRoot;
+        const segmentCount = 6;
+        this.tailSegments = [];
+
+        for (let i = 0; i < segmentCount; i++) {
+          const segGroup = new THREE.Group();
+          segGroup.position.set(i === 0 ? 0 : -0.1, i === 0 ? 0 : 0.07, -0.08);
+          parentNode.add(segGroup);
+
+          const r = 0.065 - (i * 0.007);
+          const segMesh = this.mesh(new THREE.CapsuleGeometry(r, 0.12, 6, 8), M.tail, segGroup, 0, 0, 0);
+          segMesh.rotation.x = 0.7;
+          segMesh.rotation.y = -0.3;
+
+          this.tailSegments.push(segGroup);
+          parentNode = segGroup;
+        }
+
+        // Flared Silver-Marbled Tail Fin / Crest (as in the artwork)
+        const finShape = new THREE.Shape();
+        finShape.moveTo(0, 0);
+        finShape.quadraticCurveTo(0.28, 0.15, 0.45, 0.42);
+        finShape.quadraticCurveTo(0.2, 0.35, 0.1, 0.52);
+        finShape.quadraticCurveTo(-0.05, 0.38, -0.22, 0.48);
+        finShape.quadraticCurveTo(-0.18, 0.22, 0, 0);
+
+        const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008 });
+        const finMesh = new THREE.Mesh(finGeo, M.tailFin);
+        finMesh.position.set(-0.05, 0.05, 0.02);
+        finMesh.scale.set(0.9, 0.9, 0.9);
+        finMesh.rotation.set(0.3, -0.6, 0.5);
+        parentNode.add(finMesh);
+      }
+
+      buildHead() {
+        const M = this.mats;
+        const HEAD_R = 0.46;
+
+        this.head = new THREE.Group();
+        // Head sits low (like the 2D art): only a tiny bit of neck shows above the collar
+        this.head.position.set(0, 0.78, 0);
+        this.torso.add(this.head);
+
+        // Chibi Cute Rounded Head Sphere
+        const skullGeo = new THREE.SphereGeometry(HEAD_R, 32, 24);
+        {
+          // Flatten the lower half: wide, round cheeks and a soft flat bottom - no chin point
+          const p = skullGeo.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const y = p.getY(i);
+            if (y < 0) {
+              const k = Math.min(1, -y / HEAD_R);
+              p.setY(i, y * 0.88);
+              p.setX(i, p.getX(i) * 1.02);
+            }
+          }
+          skullGeo.computeVertexNormals();
+        }
+        const skull = this.mesh(skullGeo, M.skin, this.head);
+        // Wide, round chibi head with no chin (like the 2D artwork)
+        skull.scale.set(1.05, 0.98, 0.95);
+
+        // Sparkling Diamond Eyes (Curved Decal Mesh positioned safely in front of skull)
+        this.eyes = [-1, 1].map(side => {
+          const eyeGroup = new THREE.Group();
+          eyeGroup.position.set(side * 0.17, -0.01, 0.455);
+          eyeGroup.rotation.set(-0.02, side * 0.22, 0);
+          this.head.add(eyeGroup);
+
+          const eyeTex = createChibiEyeTexture(side);
+          const eyeMat = new THREE.MeshBasicMaterial({
+            map: eyeTex,
+            transparent: true,
+            alphaTest: 0.05,
+            depthWrite: false,
+            depthTest: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -4,
+            polygonOffsetUnits: -4,
+            side: THREE.DoubleSide
+          });
+
+          // Curved eye mesh wrapping softly around the head sphere
+          const eyeMesh = createCurvedEyeMesh(0.32, 0.39, 0.46, eyeMat);
+          eyeGroup.add(eyeMesh);
+
+          eyeGroup.userData.side = side;
+          eyeGroup.userData.mesh = eyeMesh;
+          return eyeGroup;
+        });
+
+        // Peach / Coral Airbrushed Blush across cheeks and nose
+        const blushCanvas = document.createElement('canvas');
+        blushCanvas.width = 512;
+        blushCanvas.height = 256;
+        const bCtx = blushCanvas.getContext('2d');
+        const bGrad = bCtx.createRadialGradient(256, 128, 15, 256, 128, 220);
+        bGrad.addColorStop(0, 'rgba(255, 110, 95, 0.72)');
+        bGrad.addColorStop(0.5, 'rgba(255, 130, 115, 0.45)');
+        bGrad.addColorStop(1, 'rgba(255, 150, 130, 0)');
+        bCtx.fillStyle = bGrad;
+        bCtx.fillRect(0, 0, 512, 256);
+
+        const blushTex = new THREE.CanvasTexture(blushCanvas);
+        const blushMat = new THREE.MeshBasicMaterial({
+          map: blushTex,
+          transparent: true,
+          depthWrite: false,
+          depthTest: true,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2
+        });
+        this.blushMeshes = [-1, 1].map(side => {
+          const bMesh = createCurvedEyeMesh(0.20, 0.13, 0.46, blushMat);
+          bMesh.position.set(side * 0.21, -0.09, 0.448);
+          bMesh.rotation.set(-0.04, side * 0.28, 0);
+          bMesh.renderOrder = 20;
+          this.head.add(bMesh);
+          return bMesh;
+        });
+
+        // Cute tiny anime mouth
+        const mouth = this.mesh(new THREE.TorusGeometry(0.030, 0.008, 6, 14, Math.PI * 0.9), new THREE.MeshBasicMaterial({ color: 0xaa3b4c }), this.head, 0, -0.15, 0.448);
+        mouth.rotation.z = Math.PI;
+        mouth.renderOrder = 35;
+
+        // Brown Anime Hair: Base cap, bangs, side locks & buns
+        this.buildHair(HEAD_R);
+
+        // Curved Demon Horns with Orbiting Halos & Stars
+        this.buildHorns(HEAD_R);
+
+        // Star Antennae arching over head
+        this.buildAntennae(HEAD_R);
+      }
+
+      buildHair(HEAD_R) {
+        const M = this.mats;
+        this.hairGroup = new THREE.Group();
+        this.head.add(this.hairGroup);
+
+        // Double-sided hair material so the inside of the hair shell never shows holes
+        const hairShellMat = M.hair.clone();
+        hairShellMat.side = THREE.DoubleSide;
+        // Reddish-brown streak in the bangs (as in the artwork)
+        const streakMat = new THREE.MeshStandardMaterial({ color: 0xa4553a, roughness: 0.5, metalness: 0.05 });
+
+        // Hair volume: slightly larger than the skull (skull scale is 1.10 / 0.95 / 0.94)
+        const SX = 1.07, SY = 1.00, SZ = 0.97;
+        const RC = HEAD_R + 0.025;
+
+        // z-coordinate of the hair crown surface (front) for a given x / y
+        const frontZ = (x, y, off = 0) => {
+          const nx = x / SX, ny = y / SY;
+          return SZ * Math.sqrt(Math.max(0, RC * RC - nx * nx - ny * ny)) + off;
+        };
+
+        // Flat, tapered anime hair lock: base at origin, pointing down (-y)
+        const lockGeo = (w, len, thick = 0.38, tipW = 0.004) => {
+          const g = new THREE.CylinderGeometry(w, tipW, len, 10, 1);
+          g.translate(0, -len / 2, 0);
+          g.scale(1, 1, thick);
+          return g;
+        };
+
+        // 1. Round, voluminous crown covering the whole top of the head and the forehead
+        const crown = this.mesh(
+          new THREE.SphereGeometry(RC, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.37),
+          M.hair, this.hairGroup
+        );
+        crown.scale.set(SX, SY, SZ);
+
+        // 2. Back & side hair shell: only a front wedge stays open for the face,
+        //    hangs down to the shoulders like a soft bob
+        const shellR = RC + 0.012;
+        const shell = this.mesh(
+          new THREE.SphereGeometry(shellR, 32, 20, Math.PI * 0.8, Math.PI * 1.4, 0, Math.PI * 0.78),
+          hairShellMat, this.hairGroup
+        );
+        shell.scale.set(SX, SY, SZ);
+
+        // Pointed hair tips along the lower edge of the back/side hair
+        const thetaEdge = Math.PI * 0.76;
+        for (let i = 0; i <= 20; i++) {
+          const phi = Math.PI * 0.82 + (i / 20) * Math.PI * 1.36;
+          const x = -shellR * Math.cos(phi) * Math.sin(thetaEdge) * SX;
+          const z = shellR * Math.sin(phi) * Math.sin(thetaEdge) * SZ;
+          const y = shellR * Math.cos(thetaEdge) * SY;
+          const len = 0.10 + (i % 3) * 0.04;
+          const tip = this.mesh(lockGeo(0.05, len, 0.4), hairShellMat, this.hairGroup, x, y + 0.04, z);
+          tip.rotation.y = Math.atan2(x, z);
+        }
+
+        // 3. Heavy, pointed bangs swept slightly to one side, covering the forehead down to the eyes
+        const bangs = [
+          { x: -0.34, y: 0.24, len: 0.30, w: 0.050, rz: -0.30, tilt: -0.40 },
+          { x: -0.26, y: 0.30, len: 0.24, w: 0.052, rz: -0.15, tilt: -0.45 },
+          { x: -0.17, y: 0.34, len: 0.20, w: 0.055, rz: -0.02, tilt: -0.50 },
+          { x: -0.09, y: 0.36, len: 0.23, w: 0.055, rz: 0.10, tilt: -0.50, streak: true },
+          { x: -0.01, y: 0.37, len: 0.20, w: 0.055, rz: 0.16, tilt: -0.50 },
+          { x: 0.07, y: 0.37, len: 0.22, w: 0.055, rz: 0.20, tilt: -0.50 },
+          { x: 0.15, y: 0.35, len: 0.19, w: 0.055, rz: 0.24, tilt: -0.50 },
+          { x: 0.24, y: 0.31, len: 0.24, w: 0.052, rz: 0.28, tilt: -0.45 },
+          { x: 0.33, y: 0.25, len: 0.30, w: 0.050, rz: 0.32, tilt: -0.40 }
+        ];
+        bangs.forEach(b => {
+          const z = frontZ(b.x, b.y, 0.005);
+          const lock = this.mesh(lockGeo(b.w, b.len), b.streak ? streakMat : M.hair, this.hairGroup, b.x, b.y, z);
+          lock.rotation.set(b.tilt, Math.atan2(b.x, z) * 0.8, b.rz);
+        });
+
+        // 4. White glossy shine spots on top of the hair (like the artwork highlights)
+        [[-0.20, 0.38], [-0.06, 0.41], [0.08, 0.41], [0.22, 0.37]].forEach(([x, y], i) => {
+          const s = this.mesh(new THREE.SphereGeometry(0.035, 10, 8), M.whiteShine, this.hairGroup, x, y, frontZ(x, y, 0.03), false);
+          s.scale.set(i % 2 ? 1.7 : 1.1, 0.55, 0.4);
+          s.rotation.x = -0.6;
+        });
+
+        // 5. Face-framing side strands (animated sway via this.sideLocks)
+        this.sideLocks = [-1, 1].map(side => {
+          const lockGroup = new THREE.Group();
+          lockGroup.position.set(side * 0.33, 0.14, 0.33);
+          this.hairGroup.add(lockGroup);
+
+          const upper = this.mesh(lockGeo(0.065, 0.40, 0.45, 0.045), M.hair, lockGroup, 0, 0, 0);
+          upper.rotation.set(0.25, 0, side * 0.10);
+
+          const lower = this.mesh(lockGeo(0.045, 0.26, 0.45), M.hairHighlight, lockGroup, side * 0.04, -0.39, -0.10);
+          lower.rotation.set(0.15, 0, side * -0.30);
+
+          lockGroup.userData.side = side;
+          return lockGroup;
+        });
+
+        // 6. Single braided side bun on the right side behind the horn (as in the artwork)
+        const bun = this.mesh(new THREE.SphereGeometry(0.16, 16, 14), M.hair, this.hairGroup, 0.50, 0.04, -0.26);
+        bun.scale.set(0.9, 1.1, 1.0);
+        const bunRing = this.mesh(new THREE.TorusGeometry(0.12, 0.035, 8, 20), M.hairShade, this.hairGroup, 0.50, 0.04, -0.26);
+        bunRing.rotation.y = Math.atan2(0.50, -0.26);
+      }
+
+      buildHorns(HEAD_R) {
+        const M = this.mats;
+        this.hornGroup = new THREE.Group();
+        this.head.add(this.hornGroup);
+
+        [-1, 1].forEach(side => {
+          // Smooth curved demon horn path
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.26, 0.28, 0.02),
+            new THREE.Vector3(side * 0.42, 0.45, 0.04),
+            new THREE.Vector3(side * 0.48, 0.65, -0.02),
+            new THREE.Vector3(side * 0.42, 0.80, -0.10)
+          ]);
+
+          const hornGeo = new THREE.TubeGeometry(curve, 24, 0.065, 12, false);
+          // Taper horn towards tip
+          const pos = hornGeo.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            const y = pos.getY(i);
+            const factor = Math.max(0.12, 1.0 - ((y - 0.28) / 0.55) * 0.88);
+            pos.setX(i, pos.getX(i) * factor + (side * 0.26 * (1 - factor)));
+            pos.setZ(i, pos.getZ(i) * factor);
+          }
+          hornGeo.computeVertexNormals();
+
+          const hornMesh = this.mesh(hornGeo, M.horn, this.hornGroup);
+
+          // Glowing Orbiting Halo around horn base
+          const haloGroup = new THREE.Group();
+          haloGroup.position.set(side * 0.38, 0.50, 0.03);
+          haloGroup.rotation.set(0.45, 0, side * 0.4);
+          this.hornGroup.add(haloGroup);
+
+          const haloRing = this.mesh(new THREE.TorusGeometry(0.14, 0.013, 8, 28), M.halo, haloGroup);
+
+          // Little glowing 3D stars & crosses on the halo
+          for (let s = 0; s < 3; s++) {
+            const starAngle = (s / 3) * Math.PI * 2;
+            const starShape = createStarShape(5, 0.04, 0.018);
+            const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.01, bevelEnabled: false });
+            const starMesh = new THREE.Mesh(starGeo, M.starGlow);
+            starMesh.position.set(Math.cos(starAngle) * 0.14, Math.sin(starAngle) * 0.14, 0);
+            haloGroup.add(starMesh);
+            this.starsGlow.push(starMesh);
+          }
+
+          haloGroup.userData.side = side;
+          this.halos.push(haloGroup);
+        });
+      }
+
+      buildAntennae(HEAD_R) {
+        const M = this.mats;
+        this.antennaGroup = new THREE.Group();
+        this.head.add(this.antennaGroup);
+
+        [-1, 1].forEach(side => {
+          // Graceful curved wire antenna
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.10, 0.44, 0.06),
+            new THREE.Vector3(side * 0.18, 0.65, 0.04),
+            new THREE.Vector3(side * 0.22, 0.82, -0.02),
+            new THREE.Vector3(side * 0.18, 0.94, -0.05)
+          ]);
+
+          const wireGeo = new THREE.TubeGeometry(curve, 18, 0.010, 8, false);
+          this.mesh(wireGeo, M.horn, this.antennaGroup);
+
+          // 3D Star on antenna tip
+          const starShape = createStarShape(5, 0.075, 0.035);
+          const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006 });
+          const starTip = new THREE.Mesh(starGeo, M.star);
+          starTip.position.set(side * 0.18, 0.94, -0.05);
+          starTip.rotation.set(-0.2, 0, side * 0.25);
+          this.antennaGroup.add(starTip);
+          this.starsGlow.push(starTip);
+        });
+      }
+
+
+
+
+      // Look at / eye tracking towards target position
+      lookAt(targetX, targetY) {
+        const limitX = 0.25;
+        const limitY = 0.2;
+        const clampX = Math.max(-limitX, Math.min(limitX, targetX * 0.2));
+        const clampY = Math.max(-limitY, Math.min(limitY, targetY * 0.15));
+
+        this.head.rotation.y += (clampX - this.head.rotation.y) * 0.12;
+        this.head.rotation.x += (-clampY - this.head.rotation.x) * 0.12;
+      }
+
+      // Set current animation
+      setAnimation(name) {
+        this.animState = name;
+        this.animTimer = 0;
+      }
+
+      update(delta, state = {}) {
+        this.time += delta;
+        this.animTimer += delta;
+        const t = this.time;
+
+        // Periodic natural blinking
+        this.blinkTimer -= delta;
+        if (this.blinkTimer <= 0) {
+          this.blinkT = 0.14;
+          this.blinkTimer = 2.4 + Math.random() * 3.0;
+        }
+        this.blinkT = Math.max(0, this.blinkT - delta);
+        const lidScale = this.blinkT > 0 ? 0.08 : 1.0;
+        this.eyes.forEach(e => {
+          e.scale.y += (lidScale - e.scale.y) * 0.55;
+        });
+
+        // Rotate horn halos
+        this.halos.forEach(h => {
+          h.rotation.z += delta * 1.8 * h.userData.side;
+        });
+
+        // Gentle breathing motion
+        const breath = Math.sin(t * 2.2) * 0.015;
+        this.torso.scale.y = 1.0 + breath;
+        this.chest.scale.set(1.0 + breath * 0.5, 1.0, 1.0 + breath * 0.5);
+
+        // Fluid wave motion for tail
+        this.tailSegments.forEach((seg, i) => {
+          const wave = Math.sin(t * 3.2 - i * 0.6) * 0.18;
+          const wag = Math.cos(t * 2.8 - i * 0.5) * 0.12;
+          seg.rotation.z = wave;
+          seg.rotation.y = wag;
+        });
+
+        // Gentle sway for long hair side locks
+        this.sideLocks.forEach(lock => {
+          lock.rotation.z = Math.sin(t * 2.5 + lock.userData.side) * 0.08;
+          lock.rotation.x = Math.cos(t * 2.0) * 0.05;
+        });
+
+        // Handle active animation pose
+        this.applyAnimationLogic(delta, state);
+      }
+
+      applyAnimationLogic(delta, state) {
+        const t = this.time;
+        const anim = state.moving ? 'walk' : this.animState;
+
+        // Reset baseline offsets
+        let bobY = 0;
+        let legSwing = 0;
+        let armSwing = 0;
+        let armLift = 0.15;
+        let tiltZ = 0;
+
+        if (anim === 'idle') {
+          // Floating / Breathing Levitation
+          bobY = Math.sin(t * 2.2) * 0.06;
+          this.hips.position.y = 0.85 + bobY;
+          this.hips.rotation.x = Math.sin(t * 1.5) * 0.03;
+          this.legs[0].rotation.x = Math.sin(t * 1.8) * 0.08;
+          this.legs[1].rotation.x = -Math.sin(t * 1.8) * 0.08;
+
+          this.arms.forEach(a => {
+            a.rotation.x = Math.sin(t * 2.0) * 0.06;
+            a.rotation.z = a.userData.side * (0.18 + Math.sin(t * 2.2) * 0.05);
+          });
+        }
+        else if (anim === 'walk') {
+          // Cute Chibi Run / Walk Cycle
+          this.walkPhase += delta * 10.5;
+          const wp = this.walkPhase;
+
+          bobY = Math.abs(Math.sin(wp)) * 0.1;
+          this.hips.position.y = 0.85 + bobY;
+          this.hips.rotation.x = 0.12;
+
+          legSwing = Math.sin(wp) * 0.65;
+          this.legs[0].rotation.x = legSwing;
+          this.legs[1].rotation.x = -legSwing;
+
+          armSwing = -Math.sin(wp) * 0.55;
+          this.arms[0].rotation.x = armSwing;
+          this.arms[1].rotation.x = -armSwing;
+          this.arms[0].rotation.z = -0.28;
+          this.arms[1].rotation.z = 0.28;
+
+          this.head.rotation.z = Math.sin(wp * 0.5) * 0.08;
+        }
+        else if (anim === 'jump') {
+          // Bouncy High Chibi Jump
+          const jt = (this.animTimer * 2.5) % (Math.PI * 2);
+          const jumpCurve = Math.max(0, Math.sin(jt));
+
+          this.hips.position.y = 0.85 + jumpCurve * 0.65;
+          this.legs[0].rotation.x = -jumpCurve * 0.45;
+          this.legs[1].rotation.x = -jumpCurve * 0.35;
+
+          this.arms[0].rotation.z = -1.2 * jumpCurve;
+          this.arms[1].rotation.z = 1.2 * jumpCurve;
+          this.head.rotation.x = -0.2 * jumpCurve;
+        }
+        else if (anim === 'wave') {
+          // Cute Sweeping Wave with Oversized Sleeve
+          bobY = Math.sin(t * 3.0) * 0.03;
+          this.hips.position.y = 0.85 + bobY;
+
+          // Right arm raised high waving
+          const waveArm = this.arms[1];
+          waveArm.rotation.z = 1.85 + Math.sin(t * 8.0) * 0.35;
+          waveArm.rotation.x = 0.2;
+
+          // Left arm relaxed
+          this.arms[0].rotation.z = -0.2;
+          this.head.rotation.z = 0.12;
+        }
+        else if (anim === 'shy') {
+          // Shy / Cute Sleeve Tuck Pose
+          this.hips.position.y = 0.82 + Math.sin(t * 2.0) * 0.02;
+          this.head.rotation.z = 0.15;
+          this.head.rotation.x = 0.12;
+
+          // Tuck sleeves together in front of chest
+          this.arms[0].rotation.set(0.65, 0.4, 0.35);
+          this.arms[1].rotation.set(0.65, -0.4, -0.35);
+
+          // Feet point inward even more
+          this.legs[0].rotation.y = 0.3;
+          this.legs[1].rotation.y = -0.3;
+        }
+        else if (anim === 'magic') {
+          // Cosmic Magic Cast with glowing orbs
+          bobY = Math.sin(t * 4.0) * 0.08;
+          this.hips.position.y = 0.95 + bobY;
+
+          this.arms[0].rotation.set(-0.5, 0.2, -0.9);
+          this.arms[1].rotation.set(-0.5, -0.2, 0.9);
+
+          this.talismanGroup.rotation.z += delta * 6.0;
+          this.head.rotation.x = -0.15;
+        }
+      }
+    }
+
+
+    // =========================================================================
+    // 3. MAIN WEBGL SCENE SETUP & CONTROLS
+    // =========================================================================
+
+    const canvas = document.getElementById('webgl-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    const scene = new THREE.Scene();
+
+    // Cameras: Inspector Camera & Playable Third-Person Camera
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.2, 4.8);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 1.05, 0);
+    controls.maxDistance = 9;
+    controls.minDistance = 1.2;
+    controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+    // Lighting Setup
+    const ambientLight = new THREE.AmbientLight(0xffeef5, 1.2);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xffeedd, 0x3d3055, 0.9);
+    scene.add(hemiLight);
+
+    const mainSun = new THREE.DirectionalLight(0xfff0dd, 2.2);
+    mainSun.position.set(4, 7, 5);
+    mainSun.castShadow = true;
+    mainSun.shadow.mapSize.width = 1024;
+    mainSun.shadow.mapSize.height = 1024;
+    mainSun.shadow.camera.near = 0.5;
+    mainSun.shadow.camera.far = 25;
+    mainSun.shadow.camera.left = -4;
+    mainSun.shadow.camera.right = 4;
+    mainSun.shadow.camera.top = 4;
+    mainSun.shadow.camera.bottom = -4;
+    scene.add(mainSun);
+
+    const rimLight = new THREE.DirectionalLight(0xff8552, 1.8);
+    rimLight.position.set(-4, 4, -4);
+    scene.add(rimLight);
+
+    // Decorative Pedestal for Inspector Mode
+    const pedestalGroup = new THREE.Group();
+    scene.add(pedestalGroup);
+
+    const discGeo = new THREE.CylinderGeometry(1.6, 1.7, 0.15, 36);
+    const discMat = new THREE.MeshStandardMaterial({ color: 0x221e33, roughness: 0.4, metalness: 0.3 });
+    const disc = new THREE.Mesh(discGeo, discMat);
+    disc.position.y = -0.075;
+    disc.receiveShadow = true;
+    pedestalGroup.add(disc);
+
+    const ringDeco = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.03, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff8552 }));
+    ringDeco.rotation.x = Math.PI / 2;
+    ringDeco.position.y = 0.005;
+    pedestalGroup.add(ringDeco);
+
+    // Floating Ambient Star Particles
+    const starCount = 120;
+    const starGeo = new THREE.BufferGeometry();
+    const starCoords = [];
+    for (let i = 0; i < starCount; i++) {
+      starCoords.push((Math.random() - 0.5) * 8, 0.2 + Math.random() * 4, (Math.random() - 0.5) * 8);
+    }
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starCoords, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xffd166, size: 0.05, transparent: true, opacity: 0.85 });
+    const ambientStars = new THREE.Points(starGeo, starMat);
+    scene.add(ambientStars);
+
+    // Create the Chibi Demon Character Rig
+    const chibi = new ChibiDemonRig();
+    scene.add(chibi.group);
+
+
+    // =========================================================================
+    // 4. MINI-GAME PLAYGROUND STAGE (For Playable Mode)
+    // =========================================================================
+
+    const playgroundGroup = new THREE.Group();
+    playgroundGroup.visible = false;
+    scene.add(playgroundGroup);
+
+    // Main Floating Island
+    const islandGeo = new THREE.CylinderGeometry(7, 4.5, 1.8, 32);
+    const islandMat = new THREE.MeshStandardMaterial({ color: 0x489655, roughness: 0.6 });
+    const island = new THREE.Mesh(islandGeo, islandMat);
+    island.position.y = -0.9;
+    island.receiveShadow = true;
+    playgroundGroup.add(island);
+
+    // Floating stepping stone platforms
+    const platforms = [
+      { x: 3.5, y: 0.4, z: 2.5, r: 1.1 },
+      { x: 4.8, y: 1.1, z: -1.2, r: 1.0 },
+      { x: 2.2, y: 1.6, z: -4.0, r: 1.2 },
+      { x: -2.5, y: 1.0, z: -3.8, r: 1.2 },
+      { x: -4.5, y: 0.6, z: -1.0, r: 1.1 },
+      { x: -3.8, y: 0.3, z: 2.8, r: 1.0 }
+    ];
+
+    platforms.forEach(p => {
+      const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r * 0.8, 0.35, 18), islandMat);
+      pMesh.position.set(p.x, p.y, p.z);
+      pMesh.receiveShadow = true;
+      playgroundGroup.add(pMesh);
+    });
+
+    // Collectible Stars
+    const collectibleStars = [];
+    const starShape3D = createStarShape(5, 0.22, 0.1);
+    const collectibleStarGeo = new THREE.ExtrudeGeometry(starShape3D, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02 });
+    const collectibleStarMat = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.2, metalness: 0.4, emissive: 0xffaa00, emissiveIntensity: 0.8 });
+
+    const starSpawnPositions = [
+      [0, 0.8, 2.5], [1.8, 0.8, 1.2], [-1.8, 0.8, 1.2], [0, 0.8, -2.5],
+      [3.5, 1.3, 2.5], [4.8, 2.0, -1.2], [2.2, 2.5, -4.0], [-2.5, 1.9, -3.8],
+      [-4.5, 1.5, -1.0], [-3.8, 1.2, 2.8], [0, 1.4, 0], [0, 2.8, -1.5]
+    ];
+
+    let starsCollected = 0;
+    const starCountEl = document.getElementById('star-count');
+
+    starSpawnPositions.forEach(pos => {
+      const sMesh = new THREE.Mesh(collectibleStarGeo, collectibleStarMat);
+      sMesh.position.set(pos[0], pos[1], pos[2]);
+      playgroundGroup.add(sMesh);
+      collectibleStars.push({ mesh: sMesh, collected: false });
+    });
+
+
+    // =========================================================================
+    // 5. AUDIO ENGINE (Web Audio API Kawaii SFX, No External Downloads)
+    // =========================================================================
+
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playSound(type) {
+      try {
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+        if (type === 'jump') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.18);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } else if (type === 'coin') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1320, now + 0.08);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+          osc.start(now);
+          osc.stop(now + 0.28);
+        } else if (type === 'step') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        }
+      } catch (e) {
+        // Audio forbidden before user gesture
+      }
+    }
+
+
+    // =========================================================================
+    // 6. INPUT CONTROLLER & GAME PHYSICS
+    // =========================================================================
+
+    let currentMode = 'showcase'; // 'showcase' or 'playable'
+    const keys = { w: false, a: false, s: false, d: false, space: false, shift: false };
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'arrowup') keys.w = true;
+      if (k === 'a' || k === 'arrowleft') keys.a = true;
+      if (k === 's' || k === 'arrowdown') keys.s = true;
+      if (k === 'd' || k === 'arrowright') keys.d = true;
+      if (k === ' ') {
+        keys.space = true;
+        if (currentMode === 'playable' && playerState.grounded) {
+          playerState.velY = 0.22;
+          playerState.grounded = false;
+          playSound('jump');
+        }
+      }
+      if (k === 'shift') keys.shift = true;
+    });
+
+    window.addEventListener('keyup', e => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'arrowup') keys.w = false;
+      if (k === 'a' || k === 'arrowleft') keys.a = false;
+      if (k === 's' || k === 'arrowdown') keys.s = false;
+      if (k === 'd' || k === 'arrowright') keys.d = false;
+      if (k === ' ') keys.space = false;
+      if (k === 'shift') keys.shift = false;
+    });
+
+    // Touch controls for mobile
+    const touchJump = document.getElementById('touch-jump');
+    if (touchJump) {
+      touchJump.addEventListener('touchstart', e => {
+        e.preventDefault();
+        if (currentMode === 'playable' && playerState.grounded) {
+          playerState.velY = 0.22;
+          playerState.grounded = false;
+          playSound('jump');
+        }
+      });
+    }
+
+    // Player position, velocity, and physics state
+    const playerState = {
+      x: 0, y: 0, z: 0,
+      velY: 0,
+      rotationY: 0,
+      grounded: true,
+      moving: false
+    };
+
+    // Mouse Tracking for Eye Gaze
+    const mouseNorm = { x: 0, y: 0 };
+    window.addEventListener('pointermove', e => {
+      mouseNorm.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseNorm.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+
+    // =========================================================================
+    // 7. UI EVENTS & MODE TOGGLING
+    // =========================================================================
+
+    const modeShowcaseBtn = document.getElementById('mode-showcase');
+    const modePlayableBtn = document.getElementById('mode-playable');
+    const playableHud = document.getElementById('playable-hud');
+    const inspectorHint = document.getElementById('inspector-hint');
+    const animButtons = document.querySelectorAll('.anim-btn[data-anim]');
+    const lightButtons = document.querySelectorAll('.mini-icon-btn[data-light]');
+    const autoRotateBtn = document.getElementById('btn-autorotate');
+    const wireframeBtn = document.getElementById('btn-wireframe');
+    const resetCamBtn = document.getElementById('btn-reset-cam');
+
+    let autoRotate = false;
+    let isWireframe = false;
+
+    modeShowcaseBtn.addEventListener('click', () => switchMode('showcase'));
+    modePlayableBtn.addEventListener('click', () => switchMode('playable'));
+
+    function switchMode(mode) {
+      currentMode = mode;
+      if (mode === 'showcase') {
+        modeShowcaseBtn.classList.add('active');
+        modePlayableBtn.classList.remove('active');
+        pedestalGroup.visible = true;
+        playgroundGroup.visible = false;
+        playableHud.style.display = 'none';
+        inspectorHint.style.display = 'flex';
+
+        // Reset character to origin
+        chibi.group.position.set(0, 0, 0);
+        chibi.group.rotation.set(0, 0, 0);
+        controls.enabled = true;
+        controls.target.set(0, 1.05, 0);
+        camera.position.set(0, 1.2, 4.8);
+        chibi.setAnimation('idle');
+      } else {
+        modePlayableBtn.classList.add('active');
+        modeShowcaseBtn.classList.remove('active');
+        pedestalGroup.visible = false;
+        playgroundGroup.visible = true;
+        playableHud.style.display = 'flex';
+        inspectorHint.style.display = 'none';
+
+        // Set player start position
+        playerState.x = 0;
+        playerState.y = 0;
+        playerState.z = 2.0;
+        playerState.velY = 0;
+        playerState.rotationY = Math.PI;
+        chibi.group.position.set(playerState.x, playerState.y, playerState.z);
+        controls.enabled = false;
+      }
+    }
+
+    // Animation button listeners
+    animButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        animButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        chibi.setAnimation(btn.dataset.anim);
+      });
+    });
+
+    // Lighting Presets
+    lightButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        lightButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const l = btn.dataset.light;
+        if (l === 'sunset') {
+          ambientLight.color.setHex(0xffe2d0);
+          mainSun.color.setHex(0xffaa77);
+          rimLight.color.setHex(0xff6644);
+          renderer.toneMappingExposure = 1.1;
+        } else if (l === 'day') {
+          ambientLight.color.setHex(0xffffff);
+          mainSun.color.setHex(0xfff6ea);
+          rimLight.color.setHex(0x99ccff);
+          renderer.toneMappingExposure = 1.25;
+        } else if (l === 'night') {
+          ambientLight.color.setHex(0x554477);
+          mainSun.color.setHex(0x7788cc);
+          rimLight.color.setHex(0xcc66ff);
+          renderer.toneMappingExposure = 0.85;
+        } else if (l === 'neon') {
+          ambientLight.color.setHex(0x332255);
+          mainSun.color.setHex(0x00ffcc);
+          rimLight.color.setHex(0xff0088);
+          renderer.toneMappingExposure = 1.3;
+        }
+      });
+    });
+
+    autoRotateBtn.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      autoRotateBtn.classList.toggle('active', autoRotate);
+      controls.autoRotate = autoRotate;
+      controls.autoRotateSpeed = 2.5;
+    });
+
+    wireframeBtn.addEventListener('click', () => {
+      isWireframe = !isWireframe;
+      wireframeBtn.classList.toggle('active', isWireframe);
+      chibi.group.traverse(o => {
+        if (o.isMesh && o.material) {
+          if (Array.isArray(o.material)) o.material.forEach(m => m.wireframe = isWireframe);
+          else o.material.wireframe = isWireframe;
+        }
+      });
+    });
+
+    resetCamBtn.addEventListener('click', () => {
+      controls.target.set(0, 1.05, 0);
+      camera.position.set(0, 1.2, 4.8);
+    });
+
+    // Window Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+
+    // =========================================================================
+    // 8. ANIMATION LOOP & PHYSICS UPDATE
+    // =========================================================================
+
+    const clock = new THREE.Clock();
+    let stepTimer = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.1);
+      const time = clock.getElapsedTime();
+
+      // Collectible stars rotation & bobbing
+      collectibleStars.forEach(s => {
+        if (!s.collected) {
+          s.mesh.rotation.y += delta * 2.2;
+          s.mesh.position.y += Math.sin(time * 3 + s.mesh.position.x) * 0.003;
+
+          // Check pickup in playable mode
+          if (currentMode === 'playable') {
+            const dx = chibi.group.position.x - s.mesh.position.x;
+            const dz = chibi.group.position.z - s.mesh.position.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 0.65 && Math.abs(chibi.group.position.y - s.mesh.position.y) < 1.0) {
+              s.collected = true;
+              s.mesh.visible = false;
+              starsCollected++;
+              starCountEl.textContent = starsCollected;
+              playSound('coin');
+            }
+          }
+        }
+      });
+
+      // Ambient background stars gentle rotation
+      ambientStars.rotation.y += delta * 0.05;
+
+      if (currentMode === 'showcase') {
+        // Showcase OrbitControls & eye gaze towards cursor
+        controls.update();
+        chibi.lookAt(mouseNorm.x, mouseNorm.y);
+        chibi.update(delta, { moving: false });
+      }
+      else if (currentMode === 'playable') {
+        // Player Movement & Physics Update
+        const moveSpeed = keys.shift ? 4.8 : 3.2;
+        let moveX = 0;
+        let moveZ = 0;
+
+        if (keys.w) moveZ -= 1;
+        if (keys.s) moveZ += 1;
+        if (keys.a) moveX -= 1;
+        if (keys.d) moveX += 1;
+
+        const isMoving = (moveX !== 0 || moveZ !== 0);
+        playerState.moving = isMoving;
+
+        if (isMoving) {
+          const len = Math.hypot(moveX, moveZ);
+          moveX /= len;
+          moveZ /= len;
+
+          playerState.x += moveX * moveSpeed * delta;
+          playerState.z += moveZ * moveSpeed * delta;
+
+          // Smoothly rotate character to face movement direction
+          const targetAngle = Math.atan2(moveX, moveZ);
+          let diff = targetAngle - playerState.rotationY;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          playerState.rotationY += diff * 0.22;
+
+          // Footstep sounds
+          stepTimer += delta;
+          if (stepTimer > (keys.shift ? 0.24 : 0.36) && playerState.grounded) {
+            stepTimer = 0;
+            playSound('step');
+          }
+        }
+
+        // Vertical Gravity & Platforms Collision
+        playerState.velY -= 0.65 * delta;
+        playerState.y += playerState.velY;
+
+        // Ground collision calculation
+        let floorY = 0;
+        // Check stepping stones
+        platforms.forEach(p => {
+          const dist = Math.hypot(playerState.x - p.x, playerState.z - p.z);
+          if (dist < p.r) {
+            floorY = Math.max(floorY, p.y + 0.18);
+          }
+        });
+
+        // Respawn if fell off the floating island
+        if (playerState.y < -4.0) {
+          playerState.x = 0;
+          playerState.y = 2.0;
+          playerState.z = 2.0;
+          playerState.velY = 0;
+        }
+
+        if (playerState.y <= floorY) {
+          playerState.y = floorY;
+          playerState.velY = 0;
+          playerState.grounded = true;
+        }
+
+        // Apply state to Chibi Rig
+        chibi.group.position.set(playerState.x, playerState.y, playerState.z);
+        chibi.group.rotation.y = playerState.rotationY;
+        chibi.update(delta, { moving: isMoving, grounded: playerState.grounded });
+
+        // Smooth Third-Person Camera Follow
+        const targetCamX = playerState.x;
+        const targetCamY = playerState.y + 2.2;
+        const targetCamZ = playerState.z + 4.6;
+
+        camera.position.x += (targetCamX - camera.position.x) * 0.12;
+        camera.position.y += (targetCamY - camera.position.y) * 0.12;
+        camera.position.z += (targetCamZ - camera.position.z) * 0.12;
+        camera.lookAt(playerState.x, playerState.y + 1.1, playerState.z);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

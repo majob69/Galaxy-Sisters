@@ -4,10 +4,8 @@
 // ==========================================
 import { simplex2, smoothstep } from './landscape.js';
 
-export const SNOW_BIOME = { x: 34, z: 32, r: 30 };
+export const SNOW_BIOME = { x: 34, z: 32, r: 0 };
 
 export function snowAt(x, z) {
-  const d = Math.hypot(x - SNOW_BIOME.x, z - SNOW_BIOME.z);
-  const edge = simplex2(x * 0.08 + 3.1, z * 0.08 - 1.7) * 3.5;
-  return 1 - smoothstep(SNOW_BIOME.r - 7, SNOW_BIOME.r, d + edge);
+  return 0; // Winterbiom vollständig entfernt
 }

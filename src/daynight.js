@@ -85,32 +85,9 @@ export class DayNightCycle {
   }
 
   createFireflies() {
-    const count = 140;
+    // Nachtlichter / Glühwürmchen entfernt
     this.fireflyBase = [];
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const r = 4 + Math.random() * 40;
-      const x = Math.cos(ang) * r;
-      const z = Math.sin(ang) * r;
-      const y = this.game.getTerrainHeight(x, z) + 0.6 + Math.random() * 2.2;
-      this.fireflyBase.push({ x, y, z, ph: Math.random() * 100, sp: 0.4 + Math.random() * 0.6 });
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    this.fireflyMat = new THREE.PointsMaterial({
-      map: createSoftSpriteTexture(),
-      color: new THREE.Color(0.9, 1.8, 0.3),
-      size: 0.5,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    });
-    this.fireflies = new THREE.Points(geo, this.fireflyMat);
-    this.fireflies.frustumCulled = false;
-    this.fireflies.visible = false;
-    this.game.scene.add(this.fireflies);
+    this.fireflies = { visible: false };
   }
 
   get phase() {
@@ -238,25 +215,8 @@ export class DayNightCycle {
       pl.light.intensity = pl.light.userData.lantern ? pl.base * (0.2 + lanternOn * 1.8) : pl.base * (1 + wNight * 1.6);
     });
 
-    // Fireflies
-    this.fireflies.visible = wNight > 0.02;
-    if (this.fireflies.visible) {
-      const t = g.clock.elapsedTime;
-      const pos = this.fireflies.geometry.attributes.position.array;
-      for (let i = 0; i < this.fireflyBase.length; i++) {
-        const f = this.fireflyBase[i];
-        const fx = f.x + Math.sin(t * 0.5 * f.sp + f.ph) * 1.6;
-        const fz = f.z + Math.cos(t * 0.45 * f.sp + f.ph) * 1.6;
-        const fy = f.y + Math.sin(t * 1.1 * f.sp + f.ph * 2) * 0.5;
-        const water = g.getWaterSurface(fx, fz);
-        const floor = Math.max(g.getTerrainHeight(fx, fz), water !== null ? water : -Infinity) + 0.3;
-        pos[i * 3] = fx;
-        pos[i * 3 + 1] = Math.max(fy, floor);
-        pos[i * 3 + 2] = fz;
-      }
-      this.fireflies.geometry.attributes.position.needsUpdate = true;
-      this.fireflyMat.opacity = wNight * (0.75 + Math.sin(t * 2.3) * 0.25);
-    }
+    // Fireflies entfernt
+    this.fireflies.visible = false;
 
     // Phase events
     const isNight = wNight > 0.5;
