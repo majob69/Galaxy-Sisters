@@ -6,7 +6,7 @@
 // ==========================================
 import { LANDMARKS } from './spots.js';
 import { snowAt } from './biome.js';
-import { FOREST, FOREST_ARENA, CASTLE_PORTAL } from './forest.js';
+import { FOREST, FOREST_ARENA, CASTLE_PORTAL, FOREST_BRIDGE, FOREST_FAIRY_RING, FOREST_PAVILION, forestRiverX } from './forest.js';
 import { CASTLE } from './castle.js';
 import { WINTER, WINTER_LAKE, WINTER_CAVE, WINTER_PASS, inWinterArea } from './winterland.js';
 import { SISTER_ICONS } from './remote.js';
@@ -17,7 +17,7 @@ const RES = 128;
 const WORLDS = [
   { id: 'valley', name: '🏔️ Himmelsgebirge', min: { x: -100, z: -100 }, max: { x: 100, z: 100 } },
   { id: 'winter', name: '❄️ Schneeland', min: { x: WINTER.x - 95, z: WINTER.z - 95 }, max: { x: WINTER.x + 95, z: WINTER.z + 95 } },
-  { id: 'forest', name: '🌲 Zauberwald', min: { x: FOREST.x - 70, z: FOREST.z - 70 }, max: { x: FOREST.x + 70, z: FOREST.z + 70 } },
+  { id: 'forest', name: '🌲 Zauberwald', min: { x: FOREST.x - 102, z: FOREST.z - 102 }, max: { x: FOREST.x + 102, z: FOREST.z + 102 } },
   { id: 'castle', name: '🏰 Sternenschloss', min: { x: CASTLE.x - 58, z: CASTLE.z - 58 }, max: { x: CASTLE.x + 58, z: CASTLE.z + 58 } }
 ];
 
@@ -138,7 +138,8 @@ export class WorldMap {
           else col = [242, 248, 255];
         } else if (w.id === 'forest') {
           const r = Math.hypot(x - FOREST.x, z - FOREST.z);
-          col = r > FOREST.r + 4 ? [200, 170, 225] : [70 + h - 22, 70, 110];
+          if (Math.abs(x - forestRiverX(z)) < 3.5 && Math.abs(z - FOREST.z) < FOREST.r - 4) col = [255, 165, 200];
+          else col = r > FOREST.r + 4 ? [200, 170, 225] : [70 + h - 22, 70, 110];
         } else {
           const r = Math.hypot(x - CASTLE.x, z - CASTLE.z);
           col = r > CASTLE.r ? [255, 220, 235] : r < 33 ? [238, 228, 255] : [170, 215, 120];
@@ -186,6 +187,9 @@ export class WorldMap {
     } else if (w.id === 'forest') {
       add(FOREST.x, FOREST.z, '💜', 'Herz des Waldes');
       add(FOREST_ARENA.x, FOREST_ARENA.z, '🦋', 'Morvantas Lichtung');
+      add(forestRiverX(FOREST_BRIDGE.z), FOREST_BRIDGE.z, '🌉', 'Pink-Gold-Brücke');
+      add(FOREST_FAIRY_RING.x, FOREST_FAIRY_RING.z, '🍄', 'Feen-Pilzring');
+      add(FOREST_PAVILION.x, FOREST_PAVILION.z, '💎', 'Kristall-Pavillon');
       add(g.forest.returnGate.x, g.forest.returnGate.z, '🌀', 'Rückweg');
       add(g.forest.guideSpot.x, g.forest.guideSpot.z, '🦉', 'Waldeule');
       add(g.challenges.lanternSpot.x, g.challenges.lanternSpot.z, '🏮', 'Laternen-Rätsel');

@@ -14,13 +14,21 @@ import { blinkFace } from './characters.js';
 import { createSoftSpriteTexture } from './water.js';
 import { bakeStaticGroup } from './bake.js';
 
-export const FOREST = { x: 600, z: 0, r: 64 };
+export const FOREST = { x: 600, z: 0, r: 94 };
 // Morvanta's clearing: a big, flat, magical arena in the west of the forest
 export const FOREST_ARENA = { x: FOREST.x - 24, z: FOREST.z - 22, r: 22 };
 // a quiet clearing next to the arena where Lilli the bunny waits
 export const LILLI_SPOT = { x: FOREST_ARENA.x + 4, z: FOREST_ARENA.z + FOREST_ARENA.r + 5 };
 // the star portal to the fourth world appears here once Morvanta is beaten (see castle.js)
 export const CASTLE_PORTAL = { x: FOREST.x, z: FOREST.z - 14 };
+// Pink-gold enchanted river winding through the eastern side of the forest
+export const FOREST_RIVER_WATER_Y = 21.35;
+export const FOREST_BRIDGE = { z: 14 };
+export const FOREST_FAIRY_RING = { x: FOREST.x + 54, z: 10 };
+export const FOREST_PAVILION = { x: FOREST.x - 8, z: -66 };
+export function forestRiverX(z) {
+  return FOREST.x + 22 + Math.sin(z * 0.045) * 11;
+}
 // the original quests of the valley and the snow (Glaciel) open the portal; Morvanta lives in the forest
 export const FOREST_QUESTS = QUEST_DEFS.filter(d => d.core && d.world < 3);
 const STORAGE_KEY = 'gs-forest-v1';
@@ -37,18 +45,39 @@ export function forestHeight(x, z) {
   const r = Math.hypot(lx, lz);
   // the forest floats high above the cloud sea that surrounds the valley
   let h = 22 + forestNoise(lx, lz);
+  // Carve the gentle winding pink-gold river channel through the forest
+  if (Math.abs(lz) < FOREST.r - 4) {
+    const rd = Math.abs(x - forestRiverX(z));
+    if (rd < 9.5) {
+      const bankBlend = 1 - smoothstep(3.4, 9.5, rd);
+      const bankY = FOREST_RIVER_WATER_Y + 0.55;
+      h += (bankY - h) * bankBlend;
+      if (rd < 3.5) {
+        const bedBlend = 1 - smoothstep(1.2, 3.5, rd);
+        h -= bedBlend * 1.65;
+      }
+    }
+  }
   // Morvanta's arena is levelled flat
   const ad = Math.hypot(x - FOREST_ARENA.x, z - FOREST_ARENA.z);
   if (ad < FOREST_ARENA.r + 7) h += (ARENA_FLOOR - h) * (1 - smoothstep(FOREST_ARENA.r + 1, FOREST_ARENA.r + 7, ad));
-  h += smoothstep(FOREST.r - 6, FOREST.r + 10, r) * 16; // the forest sits in a bowl of mossy hills
+  // Fairy ring & northern crystal pavilion clearings are gently levelled
+  const fd = Math.hypot(x - FOREST_FAIRY_RING.x, z - FOREST_FAIRY_RING.z);
+  if (fd < 12) h += (22.6 - h) * (1 - smoothstep(6, 12, fd));
+  const pd = Math.hypot(x - FOREST_PAVILION.x, z - FOREST_PAVILION.z);
+  if (pd < 12) h += (23.2 - h) * (1 - smoothstep(6, 12, pd));
+  h += smoothstep(FOREST.r - 8, FOREST.r + 12, r) * 18; // the forest sits in a bowl of mossy hills
   return h;
 }
 
-// keeps trees and mushrooms out of the arena and Lilli's clearing
+// keeps trees and mushrooms out of the arena, river, bridge, and special clearings
 function inClearing(x, z, pad = 0) {
   return Math.hypot(x - FOREST_ARENA.x, z - FOREST_ARENA.z) < FOREST_ARENA.r + 3 + pad ||
     Math.hypot(x - LILLI_SPOT.x, z - LILLI_SPOT.z) < 4 + pad ||
-    Math.hypot(x - CASTLE_PORTAL.x, z - CASTLE_PORTAL.z) < 4 + pad;
+    Math.hypot(x - CASTLE_PORTAL.x, z - CASTLE_PORTAL.z) < 4.5 + pad ||
+    Math.hypot(x - FOREST_FAIRY_RING.x, z - FOREST_FAIRY_RING.z) < 9.5 + pad ||
+    Math.hypot(x - FOREST_PAVILION.x, z - FOREST_PAVILION.z) < 9.5 + pad ||
+    Math.abs(x - forestRiverX(z)) < 4.8 + pad;
 }
 
 export function inForestArea(x) {
@@ -157,19 +186,25 @@ export class EnchantedForest {
     const root = new THREE.Group();
     this.root = root;
     // ground
-    const size = 180;
-    const geo = new THREE.PlaneGeometry(size, size, 120, 120);
+    const size = 250;
+    const geo = new THREE.PlaneGeometry(size, size, 144, 144);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
-    const moss = new THREE.Color(0x3d5a4a);
-    const violet = new THREE.Color(0x4a3a6e);
+    const moss = new THREE.Color(0x365949);
+    const violet = new THREE.Color(0x4c3575);
+    const roseBank = new THREE.Color(0x8a5280);
     const tmp = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i) + FOREST.x;
       const z = pos.getZ(i) + FOREST.z;
       pos.setY(i, forestHeight(x, z));
-      tmp.copy(moss).lerp(violet, smoothstep(-0.4, 0.6, simplex2(x * 0.05, z * 0.05)));
+      tmp.copy(moss).lerp(violet, smoothstep(-0.4, 0.6, simplex2(x * 0.045, z * 0.045)));
+      // Soft rose-gold tint along the banks of the pink-gold river
+      const rd = Math.abs(x - forestRiverX(z));
+      if (rd < 6.5 && Math.abs(z - FOREST.z) < FOREST.r - 4) {
+        tmp.lerp(roseBank, (1 - smoothstep(2.5, 6.5, rd)) * 0.75);
+      }
       colors.set([tmp.r, tmp.g, tmp.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -179,79 +214,210 @@ export class EnchantedForest {
     ground.receiveShadow = true;
     root.add(ground);
 
-    // trees: purple, pink and blue, softly glowing
+    // trees: purple, pink, blue & pink-gold, softly glowing with roots and hanging glow-vines
     const palettes = [
       [0x9d4edd, 0xb565d8, 0xc77dff],
       [0xff7eb6, 0xff9ecf, 0xf72585],
-      [0x4cc9f0, 0x4895ef, 0x7fd8ff]
+      [0x4cc9f0, 0x4895ef, 0x7fd8ff],
+      [0xff85c0, 0xffd166, 0xffaad1]
     ];
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x3a2350, flatShading: true });
+    const vineMat = new THREE.MeshBasicMaterial({ color: 0xffc8e8, transparent: true, opacity: 0.72 });
     const rng = mulberry(77);
     this.treeSpots = [];
-    for (let i = 0; i < 400 && this.treeSpots.length < 70; i++) {
+    for (let i = 0; i < 900 && this.treeSpots.length < 120; i++) {
       const a = rng() * Math.PI * 2;
-      const r = 8 + rng() * (FOREST.r - 10);
+      const r = 8 + rng() * (FOREST.r - 11);
       const x = FOREST.x + Math.cos(a) * r;
       const z = FOREST.z + Math.sin(a) * r;
-      if (this.treeSpots.some(t => Math.hypot(t.x - x, t.z - z) < 5.5)) continue;
-      if (Math.hypot(x - FOREST.x, z - (FOREST.z + 40)) < 7) continue; // keep the arrival clearing open
-      if (inClearing(x, z, 2)) continue;
-      this.treeSpots.push({ x, z, p: palettes[i % 3], h: 4 + rng() * 3, s: 0.8 + rng() * 0.6 });
+      if (this.treeSpots.some(t => Math.hypot(t.x - x, t.z - z) < 5.4)) continue;
+      if (Math.hypot(x - FOREST.x, z - (FOREST.z + 38)) < 9.5) continue; // keep the arrival clearing & walk path open
+      if (inClearing(x, z, 2.5)) continue;
+      this.treeSpots.push({ x, z, p: palettes[i % 4], h: 4.4 + rng() * 3.8, s: 0.85 + rng() * 0.65 });
     }
     const forestGroup = new THREE.Group();
-    this.treeSpots.forEach(t => {
+    this.treeSpots.forEach((t, ti) => {
       const y = forestHeight(t.x, t.z);
       const tree = new THREE.Group();
       tree.position.set(t.x, y, t.z);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * t.s, 0.6 * t.s, t.h, 7), trunkMat);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * t.s, 0.62 * t.s, t.h, 7), trunkMat);
       trunk.position.y = t.h / 2;
       tree.add(trunk);
       const mats = t.p.map(c => {
-        const m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.28, flatShading: true });
+        const m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.3, flatShading: true });
         m.userData.noNightGlow = true;
         return m;
       });
-      const cr = 2.6 * t.s;
+      const cr = 2.7 * t.s;
       const core = new THREE.Mesh(new THREE.IcosahedronGeometry(cr, 1), mats[0]);
       core.position.y = t.h + cr * 0.6;
       tree.add(core);
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2;
-        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(cr * 0.55, 1), mats[1 + (k % 2)]);
-        puff.position.set(Math.cos(a) * cr * 0.75, t.h + cr * 0.5 + (k % 2) * 0.5, Math.sin(a) * cr * 0.75);
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(cr * 0.58, 1), mats[1 + (k % 2)]);
+        puff.position.set(Math.cos(a) * cr * 0.78, t.h + cr * 0.5 + (k % 2) * 0.5, Math.sin(a) * cr * 0.78);
         tree.add(puff);
+        // Hanging luminous vines on every 2nd tree
+        if (ti % 2 === 0 && k % 2 === 0) {
+          const vLen = 1.6 + (k % 3) * 0.7;
+          const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, vLen, 4), vineMat);
+          vine.position.set(Math.cos(a) * cr * 0.82, t.h + cr * 0.1 - vLen / 2, Math.sin(a) * cr * 0.82);
+          tree.add(vine);
+        }
       }
       forestGroup.add(tree);
       g.colliders.push({ type: 'cylinder', x: t.x, z: t.z, radius: 0.6 * t.s, minY: y - 1, maxY: y + t.h });
     });
-    // trees and mushrooms are static: merge them into a few draw calls
+    // trees, mushrooms, crystals and flowers are static: merge them into a few draw calls
     const statics = forestGroup;
 
-    // glowing mushrooms
-    const mushMat = [0x7dffb0, 0xff9ecf, 0x9fd8ff].map(c => {
-      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6) });
+    // glowing mushrooms (small + 16 giant fairy mushrooms!)
+    const mushMat = [0x7dffb0, 0xff9ecf, 0x9fd8ff, 0xffd166].map(c => {
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.45) });
       m.userData.noNightGlow = true;
       return m;
     });
-    for (let i = 0; i < 60; i++) {
+    const spotMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (let i = 0; i < 115; i++) {
       const a = rng() * Math.PI * 2;
-      const r = 4 + rng() * (FOREST.r - 8);
+      const r = 4 + rng() * (FOREST.r - 10);
       const x = FOREST.x + Math.cos(a) * r;
       const z = FOREST.z + Math.sin(a) * r;
       if (inClearing(x, z)) continue;
       const y = forestHeight(x, z);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), mushMat[i % 3]);
-      cap.position.set(x, y + 0.35, z);
+      const giant = i < 16;
+      const sc = giant ? (2.2 + rng() * 1.1) : (0.85 + rng() * 0.55);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28 * sc, 9, 6, 0, Math.PI * 2, 0, Math.PI / 2), mushMat[i % 4]);
+      cap.position.set(x, y + 0.36 * sc, z);
       statics.add(cap);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.35, 6), trunkMat);
-      stem.position.set(x, y + 0.17, z);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * sc, 0.1 * sc, 0.38 * sc, 6), trunkMat);
+      stem.position.set(x, y + 0.19 * sc, z);
       statics.add(stem);
+      if (giant) {
+        for (let s = 0; s < 4; s++) {
+          const sa = (s / 4) * Math.PI * 2;
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07 * sc, 5, 5), spotMat);
+          dot.position.set(x + Math.cos(sa) * 0.16 * sc, y + 0.52 * sc, z + Math.sin(sa) * 0.16 * sc);
+          statics.add(dot);
+        }
+      }
     }
+
+    // 28 Glowing Pink, Violet & Gold Crystal Clusters along riverbanks & glades
+    const crysCols = [0xff70a6, 0xc77dff, 0xffd166, 0x72efdd];
+    const crysMats = crysCols.map(c => {
+      const m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.65, flatShading: true });
+      m.userData.noNightGlow = true;
+      return m;
+    });
+    for (let i = 0; i < 28; i++) {
+      let x, z;
+      if (i < 14) {
+        // Along both sides of the pink-gold river!
+        z = FOREST.z - 68 + i * 10.5;
+        x = forestRiverX(z) + (i % 2 === 0 ? -5.0 : 5.0);
+      } else {
+        const a = rng() * Math.PI * 2;
+        const r = 12 + rng() * (FOREST.r - 16);
+        x = FOREST.x + Math.cos(a) * r;
+        z = FOREST.z + Math.sin(a) * r;
+        if (inClearing(x, z)) continue;
+      }
+      const y = forestHeight(x, z);
+      const mat = crysMats[i % 4];
+      for (let k = 0; k < 3; k++) {
+        const h = (1.1 + k * 0.45) * (0.8 + rng() * 0.45);
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), mat);
+        shard.scale.set(0.8, h / 0.55, 0.8);
+        shard.position.set(x + (k - 1) * 0.35, y + h * 0.38, z + ((k % 2) - 0.5) * 0.3);
+        shard.rotation.z = (k - 1) * 0.22;
+        statics.add(shard);
+      }
+    }
+
+    // 180 Luminous Enchanted Flowers (pink, gold, lavender, sky-blue) carpeting the forest floor
+    const flCols = [0xff85c0, 0xffd166, 0xd896ff, 0x99e2ff];
+    const flMats = flCols.map(c => new THREE.MeshBasicMaterial({ color: c }));
+    const flStemMat = new THREE.MeshLambertMaterial({ color: 0x3b8c5a });
+    for (let i = 0; i < 180; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = 5 + rng() * (FOREST.r - 10);
+      const x = FOREST.x + Math.cos(a) * r;
+      const z = FOREST.z + Math.sin(a) * r;
+      if (inClearing(x, z, -0.5)) continue;
+      const y = forestHeight(x, z);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.35, 4), flStemMat);
+      st.position.set(x, y + 0.17, z);
+      statics.add(st);
+      const bl = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), flMats[i % 4]);
+      bl.position.set(x, y + 0.38, z);
+      statics.add(bl);
+    }
+
+    // Enchanted Stone Lanterns lining the scenic path from arrival -> Heart -> Pink-Gold Bridge
+    const lanternStone = new THREE.MeshLambertMaterial({ color: 0x6a558c, flatShading: true });
+    const lanternGlow = new THREE.MeshBasicMaterial({ color: 0xffe49e });
+    const lanternSpots = [
+      [FOREST.x - 3.5, 30], [FOREST.x + 3.5, 30],
+      [FOREST.x - 3.5, 18], [FOREST.x + 3.5, 18],
+      [FOREST.x + 10, 14], [FOREST.x + 17, 14],
+      [FOREST.x + 39, 14], [FOREST.x + 46, 12]
+    ];
+    lanternSpots.forEach(([lx, lz]) => {
+      const ly = forestHeight(lx, lz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.55, 6), lanternStone);
+      post.position.set(lx, ly + 0.77, lz); statics.add(post);
+      const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), lanternGlow);
+      bulb.position.set(lx, ly + 1.72, lz); statics.add(bulb);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.28, 6), lanternStone);
+      cap.position.set(lx, ly + 2.02, lz); statics.add(cap);
+    });
+
+    // Special Landmark 1: Eastern Fairy Mushroom Ring (behind the Pink-Gold River!)
+    const fRingY = forestHeight(FOREST_FAIRY_RING.x, FOREST_FAIRY_RING.z);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const mx = FOREST_FAIRY_RING.x + Math.cos(a) * 6.5;
+      const mz = FOREST_FAIRY_RING.z + Math.sin(a) * 6.5;
+      const my = forestHeight(mx, mz);
+      const sc = 1.6 + (i % 2) * 0.5;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.35 * sc, 9, 6, 0, Math.PI * 2, 0, Math.PI / 2), mushMat[i % 4]);
+      cap.position.set(mx, my + 0.45 * sc, mz); statics.add(cap);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * sc, 0.12 * sc, 0.48 * sc, 6), trunkMat);
+      st.position.set(mx, my + 0.24 * sc, mz); statics.add(st);
+    }
+    const fairyGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), crysMats[2]);
+    fairyGem.position.set(FOREST_FAIRY_RING.x, fRingY + 2.2, FOREST_FAIRY_RING.z);
+    root.add(fairyGem);
+    this.fairyGem = fairyGem;
+
+    // Special Landmark 2: Northern Crystal Pavilion
+    const pavY = forestHeight(FOREST_PAVILION.x, FOREST_PAVILION.z);
+    const pavGold = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x7a5600, emissiveIntensity: 0.35, flatShading: true });
+    const pavBase = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.6, 0.4, 18), lanternStone);
+    pavBase.position.set(FOREST_PAVILION.x, pavY + 0.2, FOREST_PAVILION.z); statics.add(pavBase);
+    for (let p = 0; p < 6; p++) {
+      const a = (p / 6) * Math.PI * 2;
+      const px = FOREST_PAVILION.x + Math.cos(a) * 5.2;
+      const pz = FOREST_PAVILION.z + Math.sin(a) * 5.2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.6, 8), lanternStone);
+      col.position.set(px, pavY + 2.5, pz); statics.add(col);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), pavGold);
+      orb.position.set(px, pavY + 5.1, pz); statics.add(orb);
+    }
+    const pavRing = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.22, 8, 28), pavGold);
+    pavRing.rotation.x = Math.PI / 2;
+    pavRing.position.set(FOREST_PAVILION.x, pavY + 4.8, FOREST_PAVILION.z); statics.add(pavRing);
 
     root.add(bakeStaticGroup(statics));
 
-    // floating lights
-    const motes = 260;
+    // Build the Shimmering Pink-Gold River, Ornate Bridge & Purple-Pink-Gold Butterflies!
+    this.buildPinkGoldRiver(root);
+    this.buildForestBridge(root);
+    this.buildForestButterflies(root, rng);
+
+    // floating lights (purple, pink & gold fireflies across the expanded forest)
+    const motes = 420;
     const mp = new Float32Array(motes * 3);
     this.moteBase = [];
     for (let i = 0; i < motes; i++) {
@@ -259,11 +425,11 @@ export class EnchantedForest {
       const r = rng() * FOREST.r;
       const x = FOREST.x + Math.cos(a) * r;
       const z = FOREST.z + Math.sin(a) * r;
-      this.moteBase.push({ x, z, y: forestHeight(x, z) + 1 + rng() * 6, ph: rng() * 10 });
+      this.moteBase.push({ x, z, y: forestHeight(x, z) + 1 + rng() * 6.5, ph: rng() * 10 });
     }
     const mg = new THREE.BufferGeometry();
     mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
-    this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ map: createSoftSpriteTexture(), color: new THREE.Color(1.4, 1.0, 2.2), size: 0.6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ map: createSoftSpriteTexture(), color: new THREE.Color(1.6, 1.15, 2.2), size: 0.65, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.motes.frustumCulled = false;
     root.add(this.motes);
 
@@ -340,6 +506,288 @@ export class EnchantedForest {
 
     g.scene.add(root);
     this.refreshStones();
+  }
+
+  // ---------- Shimmering Pink-Gold Enchanted River ----------
+  buildPinkGoldRiver(root) {
+    // Flowing pink-gold shimmering water texture
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 256, 0);
+    grad.addColorStop(0, '#ff77b7');
+    grad.addColorStop(0.28, '#ffaad4');
+    grad.addColorStop(0.5, '#ffe082');
+    grad.addColorStop(0.72, '#ff99cc');
+    grad.addColorStop(1, '#ff77b7');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 512);
+    // Flowing golden shimmer ribbons & sparkles
+    for (let i = 0; i < 75; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 232, 130, 0.55)' : 'rgba(255, 240, 250, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(30 + (i * 47) % 196, (i * 37) % 512, 8 + (i % 5) * 3, 28 + (i % 4) * 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const riverTex = new THREE.CanvasTexture(c);
+    riverTex.colorSpace = THREE.SRGBColorSpace;
+    riverTex.wrapS = riverTex.wrapT = THREE.RepeatWrapping;
+    riverTex.repeat.set(1, 14);
+    this.riverTex = riverTex;
+
+    // Build curved river ribbon following forestRiverX(z) from z = -84 to +84
+    const segs = 90;
+    const zMin = FOREST.z - 84;
+    const zMax = FOREST.z + 84;
+    const halfW = 3.2;
+    const verts = [];
+    const uvs = [];
+    const indices = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const z = zMin + (zMax - zMin) * u;
+      const rx = forestRiverX(z);
+      verts.push(rx - halfW, FOREST_RIVER_WATER_Y, z);
+      verts.push(rx + halfW, FOREST_RIVER_WATER_Y, z);
+      uvs.push(0, u);
+      uvs.push(1, u);
+      if (i < segs) {
+        const a = i * 2;
+        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    }
+    const rGeo = new THREE.BufferGeometry();
+    rGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    rGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    rGeo.setIndex(indices);
+    rGeo.computeVertexNormals();
+    const rMat = new THREE.MeshLambertMaterial({
+      map: riverTex,
+      emissive: 0xff85c0,
+      emissiveIntensity: 0.42,
+      transparent: true,
+      opacity: 0.9
+    });
+    rMat.userData.noNightGlow = true;
+    const riverMesh = new THREE.Mesh(rGeo, rMat);
+    root.add(riverMesh);
+
+    // Floating golden lotus blossoms & pink water lilies resting on the river!
+    const padMat = new THREE.MeshLambertMaterial({ color: 0x52b788 });
+    const lotusMat = new THREE.MeshLambertMaterial({ color: 0xffe082, emissive: 0xffb703, emissiveIntensity: 0.45 });
+    const pinkLotusMat = new THREE.MeshLambertMaterial({ color: 0xff99cc, emissive: 0xff4d94, emissiveIntensity: 0.4 });
+    for (let i = 0; i < 24; i++) {
+      const z = zMin + 8 + i * 6.4;
+      if (Math.abs(z - FOREST_BRIDGE.z) < 4) continue;
+      const rx = forestRiverX(z) + ((i % 2 === 0 ? -1 : 1) * (0.9 + (i % 3) * 0.45));
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 10), padMat);
+      pad.position.set(rx, FOREST_RIVER_WATER_Y + 0.03, z);
+      root.add(pad);
+      const lotus = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), i % 2 === 0 ? lotusMat : pinkLotusMat);
+      lotus.position.set(rx, FOREST_RIVER_WATER_Y + 0.16, z);
+      root.add(lotus);
+    }
+
+    // Northern stepping-stone ford at z = -38 for a second magical crossing
+    const fordZ = -38;
+    const fordRx = forestRiverX(fordZ);
+    const stepMat = new THREE.MeshLambertMaterial({ color: 0xffd6ec, emissive: 0xffb703, emissiveIntensity: 0.25 });
+    for (let s = -2; s <= 2; s++) {
+      const sx = fordRx + s * 1.45;
+      const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.28, 8), stepMat);
+      stone.position.set(sx, FOREST_RIVER_WATER_Y + 0.05, fordZ + (s % 2) * 0.35);
+      root.add(stone);
+      this.game.platforms.push({ type: 'cylinder', x: sx, z: fordZ + (s % 2) * 0.35, radius: 0.72, topY: FOREST_RIVER_WATER_Y + 0.19 });
+    }
+  }
+
+  // ---------- Ornate Violet-White & Gold Bridge over the Pink-Gold River ----------
+  buildForestBridge(root) {
+    const g = this.game;
+    const bz = FOREST_BRIDGE.z;
+    const rx = forestRiverX(bz);
+    const x0 = rx - 6.0;
+    const x1 = rx + 6.0;
+    const y0 = forestHeight(x0, bz);
+    const y1 = forestHeight(x1, bz);
+    const len = x1 - x0;
+    const halfW = 2.4;
+    const arch = 1.25;
+
+    const deckY = (u) => y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * arch;
+
+    // Register smooth walkable bridge platform
+    const ext = 0.8;
+    const def = {
+      type: 'bridge',
+      kind: 'wood',
+      ax: x0 - ext,
+      az: bz,
+      bx: x1 + ext,
+      bz,
+      dirX: 1,
+      dirZ: 0,
+      len: len + ext * 2,
+      y0,
+      y1,
+      arch,
+      halfWidth: halfW,
+      railLimit: halfW - 0.35
+    };
+    g.platforms.push(def);
+    if (g.bridgeFootprints) g.bridgeFootprints.push(def);
+
+    const woodLight = new THREE.MeshLambertMaterial({ color: 0xf7e6ff, flatShading: true });
+    const woodPink = new THREE.MeshLambertMaterial({ color: 0xffb3d6, flatShading: true });
+    const goldMat = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x8a6000, emissiveIntensity: 0.45, flatShading: true });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe999 });
+
+    const bg = new THREE.Group();
+    const planks = 18;
+    const dx = len / planks;
+    for (let i = 0; i < planks; i++) {
+      const u0 = i / planks;
+      const u1 = (i + 1) / planks;
+      const um = (u0 + u1) * 0.5;
+      const xm = x0 + len * um;
+      const ym = deckY(um);
+      const slope = Math.atan2(deckY(u1) - deckY(u0), dx);
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(dx * 0.88, 0.22, halfW * 2), i % 2 === 0 ? woodLight : woodPink);
+      pl.position.set(xm, ym - 0.08, bz);
+      pl.rotation.z = slope;
+      pl.receiveShadow = true;
+      bg.add(pl);
+    }
+
+    // Ornate golden balustrades & 4 glowing crystal bridge posts
+    [0, 0.25, 0.5, 0.75, 1].forEach((u, idx) => {
+      const px = x0 + len * u;
+      const py = deckY(u);
+      const tall = idx === 0 || idx === 4 || idx === 2;
+      const h = tall ? 2.1 : 1.25;
+      [-halfW + 0.12, halfW - 0.12].forEach(oz => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, h, 8), goldMat);
+        post.position.set(px, py + h / 2, bz + oz);
+        bg.add(post);
+        if (tall) {
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), lampMat);
+          orb.position.set(px, py + h + 0.2, bz + oz);
+          bg.add(orb);
+        }
+      });
+    });
+
+    // Sweeping golden handrails along both sides
+    [-halfW + 0.12, halfW - 0.12].forEach(oz => {
+      const pts = [];
+      for (let k = 0; k <= 12; k++) {
+        const u = k / 12;
+        pts.push(new THREE.Vector3(x0 + len * u, deckY(u) + 1.15, bz + oz));
+      }
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.065, 6, false), goldMat);
+      bg.add(rail);
+    });
+
+    const bLight = new THREE.PointLight(0xffd166, 2.0, 22);
+    bLight.position.set(rx, deckY(0.5) + 3.2, bz);
+    bg.add(bLight);
+
+    root.add(bg);
+  }
+
+  // ---------- 32 Animated Purple-Pink-Gold Butterflies with Gold Trim! ----------
+  buildForestButterflies(root, rng) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    // Upper & lower scalloped butterfly wing silhouette (purple-pink gradient + gold trim & gold eyespots!)
+    const grad = ctx.createLinearGradient(0, 10, 120, 118);
+    grad.addColorStop(0, '#7b2cbf');
+    grad.addColorStop(0.5, '#ff4d94');
+    grad.addColorStop(1, '#ff99cc');
+
+    const drawWing = (cx0, cy0, rx0, ry0, rot) => {
+      ctx.save();
+      ctx.translate(cx0, cy0);
+      ctx.rotate(rot);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx0, ry0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      // Golden decorative swirl / eyespot
+      ctx.fillStyle = '#ffe58f';
+      ctx.beginPath();
+      ctx.arc(rx0 * 0.25, 0, rx0 * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5a189a';
+      ctx.beginPath();
+      ctx.arc(rx0 * 0.25, 0, rx0 * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    drawWing(64, 42, 48, 30, -0.22);
+    drawWing(54, 88, 36, 24, 0.28);
+
+    const wingTex = new THREE.CanvasTexture(c);
+    wingTex.colorSpace = THREE.SRGBColorSpace;
+    const wingMat = new THREE.MeshBasicMaterial({ map: wingTex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const bodyMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+
+    this.butterflies = [];
+    for (let i = 0; i < 32; i++) {
+      const bf = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.36, 5), bodyMat);
+      body.rotation.x = Math.PI / 2;
+      bf.add(body);
+
+      const wGeo = new THREE.PlaneGeometry(0.52, 0.56);
+      wGeo.translate(0.26, 0, 0);
+      const wingR = new THREE.Mesh(wGeo, wingMat);
+      wingR.rotation.x = Math.PI / 2;
+      bf.add(wingR);
+
+      const wingL = new THREE.Mesh(wGeo, wingMat);
+      wingL.rotation.x = Math.PI / 2;
+      wingL.scale.x = -1;
+      bf.add(wingL);
+
+      const sc = 0.85 + rng() * 0.7;
+      bf.scale.setScalar(sc);
+
+      // Cluster half near the Pink-Gold River & Bridge, half across the glades & Morvanta's Arena!
+      let cx0, cz0;
+      if (i < 16) {
+        cz0 = FOREST.z - 55 + i * 7.2;
+        cx0 = forestRiverX(cz0) + (rng() - 0.5) * 10;
+      } else {
+        const a = rng() * Math.PI * 2;
+        const rad = 10 + rng() * (FOREST.r - 18);
+        cx0 = FOREST.x + Math.cos(a) * rad;
+        cz0 = FOREST.z + Math.sin(a) * rad;
+      }
+      const cy0 = forestHeight(cx0, cz0) + 1.8 + rng() * 3.5;
+      bf.position.set(cx0, cy0, cz0);
+      root.add(bf);
+
+      this.butterflies.push({
+        grp: bf,
+        wingL,
+        wingR,
+        cx: cx0,
+        cy: cy0,
+        cz: cz0,
+        rad: 2.2 + rng() * 4.5,
+        speed: 0.45 + rng() * 0.55,
+        flapSpeed: 9 + rng() * 5,
+        ph: rng() * Math.PI * 2
+      });
+    }
   }
 
   refreshStones() {
@@ -867,6 +1315,34 @@ export class EnchantedForest {
     // guide owl
     animateCritter(this.guide, t, 3);
     blinkFace(this.guide.userData.face, t);
+
+    // Flowing pink-gold river shimmer
+    if (this.riverTex) {
+      this.riverTex.offset.y = (t * 0.22) % 1;
+    }
+
+    // Floating fairy ring crystal
+    if (this.fairyGem) {
+      this.fairyGem.rotation.y = t * 0.9;
+      this.fairyGem.position.y = forestHeight(FOREST_FAIRY_RING.x, FOREST_FAIRY_RING.z) + 2.2 + Math.sin(t * 2.2) * 0.32;
+    }
+
+    // Animated purple-pink-gold butterflies fluttering across the Enchanted Forest
+    if (this.butterflies) {
+      this.butterflies.forEach(b => {
+        const a = t * b.speed + b.ph;
+        const nx = b.cx + Math.cos(a) * b.rad;
+        const nz = b.cz + Math.sin(a * 1.3) * b.rad * 0.75;
+        const ny = b.cy + Math.sin(t * 2.1 + b.ph) * 0.65;
+        const dx = nx - b.grp.position.x;
+        const dz = nz - b.grp.position.z;
+        b.grp.position.set(nx, ny, nz);
+        if (dx * dx + dz * dz > 1e-6) b.grp.rotation.y = Math.atan2(dx, dz);
+        const flap = Math.sin(t * b.flapSpeed + b.ph) * 0.95;
+        b.wingR.rotation.z = flap;
+        b.wingL.rotation.z = -flap;
+      });
+    }
 
     // moonstones
     this.stones.forEach((s, i) => {
