@@ -261,6 +261,13 @@ export function baseHeight(x, z) {
       const ridgeN = crest * Math.exp(-(dzRidge * dzRidge) / (2 * 6.5 * 6.5)) * (1 - smoothstep(24, 46, Math.abs(x)));
       mountains = Math.max(mountains, ridgeN + t * 3);
     }
+
+    // Push mountains back around the snow-biome bridge (x = -24, z < -38) so the bridge stands out clearly from afar
+    if (z < -38) {
+      const passX = Math.abs(x - (-24));
+      const passOpen = (1 - smoothstep(14, 34, passX)) * smoothstep(-38, -56, z);
+      mountains *= (1 - passOpen * 0.88);
+    }
   }
 
   return (hill + mountains) * flatFactor;

@@ -75,8 +75,8 @@ export function winterHeight(x, z) {
     h += (FLOOR_Y - h) * k;
   }
 
-  // Distant snowy mountain rim around the open plain (with gap at pass and cave entrance)
-  const nearPass = Math.abs(x - WINTER_PASS.x) < 14 && z > WINTER.z + 55;
+  // Distant snowy mountain rim around the open plain (wide open gap at bridge entrance)
+  const nearPass = Math.abs(x - WINTER_PASS.x) < 26 && z > WINTER.z + 45;
   const nearCave = x > WINTER_CAVE.x - 20 && x < WINTER_CAVE.x + 20 && z < WINTER_CAVE.z + 24;
   if (!nearPass && !nearCave) {
     h += smoothstep(WINTER.r - 10, WINTER.r + 14, r) * 24;
@@ -231,26 +231,38 @@ export class WinterLand {
     this.game.scene.add(mesh);
   }
 
-  // ---------- 2. Walkable snowy mountain pass connecting valley -> winterland ----------
+  // ---------- 2. Detailed, flatter snow bridge connecting valley -> winterland ----------
   buildMountainPass() {
     const g = this.game;
     const { x: px, zStart, zEnd, halfW } = WINTER_PASS;
-    const steps = 18;
-    const snowMat = new THREE.MeshLambertMaterial({ color: 0xeef6ff, flatShading: true });
-    const railMat = new THREE.MeshLambertMaterial({ color: 0x8d5a34, flatShading: true });
-    const lampMat = new THREE.MeshLambertMaterial({ color: 0xbfefff, emissive: 0x55ccff, emissiveIntensity: 0.9 });
+    const steps = 22;
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x9aaec4, flatShading: true });
+    const darkStoneMat = new THREE.MeshLambertMaterial({ color: 0x6f849c, flatShading: true });
+    const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f9ff, flatShading: true });
+    const plankMat = new THREE.MeshLambertMaterial({ color: 0x8f623d, flatShading: true });
+    const railMat = new THREE.MeshLambertMaterial({ color: 0x6d472a, flatShading: true });
+    const goldMat = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x5c4000, emissiveIntensity: 0.4 });
+    const runeMat = new THREE.MeshLambertMaterial({ color: 0x9ee8ff, emissive: 0x3eb8ff, emissiveIntensity: 0.75 });
+    const lampMat = new THREE.MeshLambertMaterial({ color: 0xdaf6ff, emissive: 0x55ccff, emissiveIntensity: 1.1 });
     lampMat.userData.lantern = true;
+    const crystalMat = new THREE.MeshPhongMaterial({
+      color: 0xaef0ff,
+      emissive: 0x38a3e8,
+      emissiveIntensity: 0.75,
+      transparent: true,
+      opacity: 0.92,
+      shininess: 110,
+      flatShading: true
+    });
 
     const startY = g.heightfield.height(px, zStart);
     const endY = winterHeight(px, zEnd);
-    const peakY = Math.max(startY, endY) + 9.5;
+    // Much flatter, graceful low arch so you walk smoothly and spot the bridge from far away
+    const archRise = 2.2;
     const dz = (zEnd - zStart) / steps;
+    const w = halfW * 1.65;
 
-    const yAt = (u) => {
-      const base = startY + (endY - startY) * u;
-      const arch = Math.sin(u * Math.PI) * (peakY - (startY + endY) * 0.5);
-      return base + arch;
-    };
+    const yAt = (u) => startY + (endY - startY) * u + Math.sin(u * Math.PI) * archRise;
 
     for (let i = 0; i < steps; i++) {
       const u0 = i / steps;
@@ -258,17 +270,52 @@ export class WinterLand {
       const um = (u0 + u1) * 0.5;
       const zm = zStart + (zEnd - zStart) * um;
       const ym = yAt(um);
-      const segLen = Math.abs(dz) + 0.6;
-      const w = halfW * 1.75;
-
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, segLen), snowMat);
-      slab.position.set(px, ym - 1.2, zm);
+      const segLen = Math.abs(dz) + 0.35;
       const slopeAngle = Math.atan2(yAt(u1) - yAt(u0), Math.abs(dz));
-      slab.rotation.x = slopeAngle;
-      slab.receiveShadow = true;
-      slab.castShadow = true;
-      this.staticGroup.add(slab);
 
+      // 1. Stone bridge deck base
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 1.35, segLen), stoneMat);
+      deck.position.set(px, ym - 0.68, zm);
+      deck.rotation.x = slopeAngle;
+      deck.receiveShadow = true;
+      deck.castShadow = true;
+      this.staticGroup.add(deck);
+
+      // 2. Wooden planks inlaid along the walking surface
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(w - 2.4, 0.14, segLen - 0.25), plankMat);
+      plank.position.set(px, ym - 0.04, zm);
+      plank.rotation.x = slopeAngle;
+      plank.receiveShadow = true;
+      this.staticGroup.add(plank);
+
+      // 3. Snowy curb trim along both sides of the bridge
+      [-w / 2 + 0.55, w / 2 - 0.55].forEach(ox => {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.32, segLen), snowMat);
+        curb.position.set(px + ox, ym + 0.12, zm);
+        curb.rotation.x = slopeAngle;
+        this.staticGroup.add(curb);
+
+        // Continuous wooden/stone side railings (top & mid bars)
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, segLen + 0.12), railMat);
+        topRail.position.set(px + ox, ym + 1.22, zm);
+        topRail.rotation.x = slopeAngle;
+        this.staticGroup.add(topRail);
+
+        const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, segLen + 0.12), railMat);
+        midRail.position.set(px + ox, ym + 0.72, zm);
+        midRail.rotation.x = slopeAngle;
+        this.staticGroup.add(midRail);
+      });
+
+      // 4. Glowing ice rune inlay in the center every 2nd segment
+      if (i % 2 === 0) {
+        const rune = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.7), runeMat);
+        rune.position.set(px, ym + 0.02, zm);
+        rune.rotation.x = slopeAngle;
+        this.staticGroup.add(rune);
+      }
+
+      // 5. Walkable platform box
       g.platforms.push({
         type: 'box',
         minX: px - w / 2,
@@ -278,26 +325,91 @@ export class WinterLand {
         topY: ym
       });
 
-      if (i % 4 === 0 || i === steps - 1) {
-        [-w / 2 + 0.6, w / 2 - 0.6].forEach(ox => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.4, 6), railMat);
-          post.position.set(px + ox, ym + 1.2, zm);
+      // 6. Carved bridge posts + glowing lanterns every 3 segments
+      if (i % 3 === 0 || i === steps - 1) {
+        [-w / 2 + 0.55, w / 2 - 0.55].forEach(ox => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.2, 0.38), darkStoneMat);
+          post.position.set(px + ox, ym + 1.0, zm);
           this.staticGroup.add(post);
+
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.54), snowMat);
+          cap.position.set(px + ox, ym + 2.15, zm);
+          this.staticGroup.add(cap);
+
+          const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.18, 6), goldMat);
+          holder.position.set(px + ox, ym + 2.32, zm);
+          this.staticGroup.add(holder);
+
           const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), lampMat);
-          orb.position.set(px + ox, ym + 2.55, zm);
+          orb.position.set(px + ox, ym + 2.62, zm);
           this.staticGroup.add(orb);
+        });
+      }
+
+      // 7. Tall stone support pillars underneath every 5 segments
+      if (i > 0 && i < steps - 1 && i % 5 === 0) {
+        [-w / 2 + 1.1, w / 2 - 1.1].forEach(ox => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 14, 1.3), darkStoneMat);
+          pillar.position.set(px + ox, ym - 7.5, zm);
+          this.staticGroup.add(pillar);
         });
       }
     }
 
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: signTexture('❄️ Schneeland (über den Berg)'),
-      transparent: true,
-      depthWrite: false
-    }));
-    sign.scale.set(5.2, 1.2, 1);
-    sign.position.set(px, startY + 3.6, zStart + 1.5);
-    g.scene.add(sign);
+    // 8. Grand visible entrance archway at both ends of the bridge (so you spot it from afar!)
+    const buildGateArch = (gz, gy, withSign) => {
+      const archH = 7.4;
+      [-w / 2 + 0.35, w / 2 - 0.35].forEach(ox => {
+        // Tall snow-capped stone gate tower
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(1.5, archH, 1.5), darkStoneMat);
+        tower.position.set(px + ox, gy + archH / 2 - 0.5, gz);
+        tower.castShadow = true;
+        this.staticGroup.add(tower);
+
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.45, 1.9), snowMat);
+        cap.position.set(px + ox, gy + archH - 0.3, gz);
+        this.staticGroup.add(cap);
+
+        // Glowing giant ice crystal atop each gate tower
+        const crystal = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.2, 5), crystalMat);
+        crystal.position.set(px + ox, gy + archH + 0.95, gz);
+        this.staticGroup.add(crystal);
+      });
+
+      // Ornate overhead timber & snow beam spanning across the bridge
+      const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.85, 1.1), railMat);
+      crossBeam.position.set(px, gy + archH - 0.65, gz);
+      crossBeam.castShadow = true;
+      this.staticGroup.add(crossBeam);
+
+      const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.35, 1.35), snowMat);
+      roofSnow.position.set(px, gy + archH - 0.1, gz);
+      this.staticGroup.add(roofSnow);
+
+      // Center glowing ice gem on the arch
+      const centerGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), crystalMat);
+      centerGem.position.set(px, gy + archH + 0.65, gz);
+      this.staticGroup.add(centerGem);
+
+      // Warm beacon light on the valley-side gate so it stands out day & night
+      if (withSign) {
+        const beacon = new THREE.PointLight(0x7fe0ff, 2.5, 36);
+        beacon.position.set(px, gy + archH + 1.0, gz + 1.0);
+        g.scene.add(beacon);
+
+        const sign = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: signTexture('❄️ Brücke ins Schneeland'),
+          transparent: true,
+          depthWrite: false
+        }));
+        sign.scale.set(6.2, 1.4, 1);
+        sign.position.set(px, gy + archH + 2.1, gz + 0.8);
+        g.scene.add(sign);
+      }
+    };
+
+    buildGateArch(zStart, startY, true);
+    buildGateArch(zEnd, endY, false);
   }
 
   // ---------- 3. Large frozen lake ----------
