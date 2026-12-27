@@ -9,6 +9,9 @@ import * as THREE from 'three';
 import { simplex2, smoothstep } from './landscape.js';
 import { bakeStaticGroup } from './bake.js';
 import { WORLD_SEED, mulberry32, sfx } from './game/shared.js';
+import { createCritterLite, animateCritter } from './critters.js';
+import { blinkFace } from './characters.js';
+import { createSoftSpriteTexture } from './water.js';
 
 export const WINTER = { x: 0, z: -215, r: 88 };
 export const WINTER_LAKE = { x: -24, z: -200, r: 23 };
@@ -216,6 +219,10 @@ export class WinterLand {
     this.rng = mulberry32(WORLD_SEED ^ 0x7719);
     this.staticGroup = new THREE.Group();
     this.ores = [];
+    this.snowballs = [];
+    this.snowballsCollected = 0;
+    this.snowmanBuilt = false;
+    this.bunnies = [];
     this.chestOpened = false;
     this.ridingCart = false;
     this.cartT = 0;
@@ -233,6 +240,13 @@ export class WinterLand {
     this.buildRailsAndMinecart();
     this.buildCartHUD();
     this.buildOreNodes();
+    this.buildFrozenWaterfall();
+    this.buildChristmasTree();
+    this.buildIgloosAndDetails();
+    this.buildLittleSnowmen();
+    this.buildSnowmanBuilder();
+    this.buildSnowBunnies();
+    this.buildMagicMist();
     this.buildSnowFirs();
     this.buildIceCrystals();
     this.buildSnowfall();
@@ -1284,6 +1298,27 @@ export class WinterLand {
       }
     }
 
+    // Collectible snowballs (3 for the big snowman!)
+    for (let i = 0; i < this.snowballs.length; i++) {
+      const sb = this.snowballs[i];
+      if (sb.collected) continue;
+      const d = Math.hypot(pp.x - sb.x, pp.z - sb.z);
+      if (d < 2.6) {
+        consider(d, `❄️ Schneekugel aufheben (${this.snowballsCollected + 1}/3)`, () => this.collectSnowball(sb));
+      }
+    }
+
+    // Snowman build spot
+    if (this.snowmanSpot && !this.snowmanBuilt) {
+      const ds = Math.hypot(pp.x - this.snowmanSpot.x, pp.z - this.snowmanSpot.z);
+      if (ds < 3.4) {
+        const label = this.snowballsCollected >= 3
+          ? '⛄ Großen Schneemann bauen!'
+          : `⛄ Schneemann-Bauplatz (${this.snowballsCollected}/3 Schneekugeln)`;
+        consider(ds, label, () => this.tryBuildSnowman());
+      }
+    }
+
     // Minecart
     if (this.cart) {
       const dm = Math.hypot(pp.x - this.cart.position.x, pp.z - this.cart.position.z);
@@ -1305,11 +1340,558 @@ export class WinterLand {
     return best;
   }
 
+  // ---------- 8a. Frozen Waterfall pouring into the frozen lake ----------
+  buildFrozenWaterfall() {
+    const g = this.game;
+    const wx = WINTER_LAKE.x - WINTER_LAKE.r - 1.5; // -48.5
+    const wz = WINTER_LAKE.z - 4;                   // -204
+    const by = LAKE_Y;
+
+    const cliffMat = new THREE.MeshLambertMaterial({ color: 0x6f859e, flatShading: true });
+    const snowMat = new THREE.MeshLambertMaterial({ color: 0xf6fbff, flatShading: false });
+    const iceFallMat = new THREE.MeshPhongMaterial({
+      color: 0xbef2ff,
+      emissive: 0x3b9cd9,
+      emissiveIntensity: 0.45,
+      transparent: true,
+      opacity: 0.88,
+      shininess: 120,
+      flatShading: true
+    });
+
+    // Snowy cliff rock backing the frozen waterfall (facing +X toward the frozen lake)
+    const cliff = new THREE.Mesh(new THREE.DodecahedronGeometry(8.5, 1), cliffMat);
+    cliff.scale.set(0.85, 1.55, 1.25);
+    cliff.position.set(wx - 4.5, by + 6.5, wz);
+    this.staticGroup.add(cliff);
+
+    const cliffSnow = new THREE.Mesh(
+      new THREE.SphereGeometry(7.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      snowMat
+    );
+    cliffSnow.scale.set(0.95, 0.45, 1.25);
+    cliffSnow.position.set(wx - 4.2, by + 13.8, wz);
+    this.staticGroup.add(cliffSnow);
+
+    // Multi-layered frozen ice cascade plunging into the lake
+    for (let i = -2; i <= 2; i++) {
+      const h = 13.5 - Math.abs(i) * 1.1;
+      const rTop = 1.05 - Math.abs(i) * 0.1;
+      const rBot = 1.55 - Math.abs(i) * 0.12;
+      const stream = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 8), iceFallMat);
+      stream.position.set(wx + 0.4 + Math.abs(i) * 0.15, by + h / 2, wz + i * 1.45);
+      stream.rotation.z = -0.14;
+      this.staticGroup.add(stream);
+    }
+
+    // Sparkling frozen splash mound & icicles at top and base
+    const splash = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.85, 8, 18), iceFallMat);
+    splash.rotation.x = Math.PI / 2;
+    splash.position.set(wx + 1.8, by + 0.3, wz);
+    this.staticGroup.add(splash);
+
+    for (let i = 0; i < 9; i++) {
+      const len = 1.6 + this.rng() * 2.2;
+      const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.28, len, 5), iceFallMat);
+      icicle.rotation.x = Math.PI;
+      icicle.position.set(wx + 1.1, by + 12.6 - len / 2, wz - 3.2 + i * 0.8);
+      this.staticGroup.add(icicle);
+    }
+
+    const wfLight = new THREE.PointLight(0x88e5ff, 2.0, 26);
+    wfLight.position.set(wx + 3.2, by + 6.5, wz);
+    g.scene.add(wfLight);
+
+    g.colliders.push({ type: 'cylinder', x: wx - 2.5, z: wz, radius: 6.2, minY: by - 1, maxY: by + 14 });
+  }
+
+  // ---------- 8b. Helper to build a cute snowman ----------
+  createSnowmanMesh(scale = 1, scarfColor = 0xe63946) {
+    const grp = new THREE.Group();
+    const snowMat = new THREE.MeshLambertMaterial({ color: 0xf8fbff, flatShading: false });
+    const coalMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const carrotMat = new THREE.MeshLambertMaterial({ color: 0xff7b00 });
+    const scarfMat = new THREE.MeshLambertMaterial({ color: scarfColor });
+    const hatMat = new THREE.MeshLambertMaterial({ color: 0x2b2d42 });
+    const stickMat = new THREE.MeshLambertMaterial({ color: 0x6d472a });
+
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 12), snowMat);
+    b1.position.y = 0.72;
+    grp.add(b1);
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), snowMat);
+    b2.position.y = 1.72;
+    grp.add(b2);
+    const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12), snowMat);
+    b3.position.y = 2.52;
+    grp.add(b3);
+
+    // Scarf around neck + hanging end
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.1, 8, 16), scarfMat);
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = 2.15;
+    grp.add(scarf);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.08), scarfMat);
+    tail.position.set(0.32, 1.85, 0.36);
+    tail.rotation.z = -0.2;
+    grp.add(tail);
+
+    // Eyes, buttons & carrot nose
+    [-0.14, 0.14].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), coalMat);
+      eye.position.set(ex, 2.6, 0.4);
+      grp.add(eye);
+    });
+    [1.55, 1.78, 1.98].forEach(by => {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), coalMat);
+      btn.position.set(0, by, 0.59);
+      grp.add(btn);
+    });
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.42, 7), carrotMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 2.5, 0.58);
+    grp.add(nose);
+
+    // Top hat with matching ribbon
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.07, 14), hatMat);
+    brim.position.y = 2.92;
+    grp.add(brim);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.52, 14), hatMat);
+    crown.position.y = 3.2;
+    grp.add(crown);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.355, 0.36, 0.1, 14), scarfMat);
+    band.position.y = 3.0;
+    grp.add(band);
+
+    // Stick arms
+    [-1, 1].forEach(side => {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 6), stickMat);
+      arm.position.set(side * 0.85, 1.88, 0);
+      arm.rotation.z = side * 0.95;
+      grp.add(arm);
+    });
+
+    grp.scale.setScalar(scale);
+    return grp;
+  }
+
+  // ---------- 8c. Three cute little snowmen decorating the snow biome ----------
+  buildLittleSnowmen() {
+    const g = this.game;
+    const spots = [
+      { x: -16, z: -152, sc: 0.68, rot: 0.4, scarf: 0xe63946 },
+      { x: 14, z: -186, sc: 0.72, rot: -0.6, scarf: 0x9d4edd },
+      { x: -8, z: -222, sc: 0.65, rot: 0.8, scarf: 0x06b6d4 }
+    ];
+    spots.forEach(s => {
+      const y = winterHeight(s.x, s.z);
+      const sm = this.createSnowmanMesh(s.sc, s.scarf);
+      sm.position.set(s.x, y, s.z);
+      sm.rotation.y = s.rot;
+      this.staticGroup.add(sm);
+      g.colliders.push({ type: 'cylinder', x: s.x, z: s.z, radius: 0.7 * s.sc, minY: y - 1, maxY: y + 2.6 });
+    });
+  }
+
+  // ---------- 8d. 3 Collectible snowballs + interactive big snowman build spot ----------
+  buildSnowmanBuilder() {
+    const g = this.game;
+    const haloTex = createSoftSpriteTexture();
+    const ballMat = new THREE.MeshLambertMaterial({ color: 0xf8fbff, emissive: 0x3b82c4, emissiveIntensity: 0.25 });
+
+    const ballSpots = [
+      { x: -16, z: -166 },
+      { x: 20, z: -175 },
+      { x: -2, z: -216 }
+    ];
+    ballSpots.forEach((sp, idx) => {
+      const y = winterHeight(sp.x, sp.z);
+      const grp = new THREE.Group();
+      grp.position.set(sp.x, y, sp.z);
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 12), ballMat);
+      sphere.position.y = 0.52;
+      sphere.castShadow = true;
+      grp.add(sphere);
+
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: haloTex,
+        color: new THREE.Color(1.0, 2.0, 2.8),
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      }));
+      halo.scale.setScalar(2.2);
+      halo.position.y = 0.65;
+      grp.add(halo);
+
+      g.scene.add(grp);
+      this.snowballs.push({ idx, x: sp.x, y, z: sp.z, group: grp, collected: false });
+    });
+
+    // Designated build spot for the giant snowman
+    const sx = -10;
+    const sz = -176;
+    const sy = winterHeight(sx, sz);
+    this.snowmanSpot = { x: sx, y: sy, z: sz };
+
+    const marker = new THREE.Group();
+    marker.position.set(sx, sy, sz);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.4, 1.85, 28),
+      new THREE.MeshBasicMaterial({ color: 0x9ee8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+    marker.add(ring);
+
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: signTexture('⛄ Schneemann-Bauplatz (3 Kugeln)'),
+      transparent: true,
+      depthWrite: false
+    }));
+    sign.scale.set(4.8, 1.0, 1);
+    sign.position.set(0, 2.2, 0);
+    marker.add(sign);
+
+    g.scene.add(marker);
+    this.snowmanMarker = marker;
+  }
+
+  collectSnowball(sb) {
+    if (sb.collected) return;
+    const g = this.game;
+    sb.collected = true;
+    sb.group.visible = false;
+    this.snowballsCollected++;
+    sfx.collect();
+    const pos = new THREE.Vector3(sb.x, sb.y + 0.7, sb.z);
+    g.fx.burst(pos, [new THREE.Color(2.2, 2.5, 2.8), new THREE.Color(1.0, 2.0, 2.8)], 24, { speed: 3.5, up: 2.5, size: 0.32 });
+    if (this.snowballsCollected >= 3) {
+      g.showToast('❄️ Alle 3 Schneekugeln gefunden! Geh zum ⛄ Schneemann-Bauplatz und bau deinen Schneemann!', 5000);
+    } else {
+      g.showToast(`❄️ Schneekugel eingesammelt (${this.snowballsCollected}/3)!`, 2600);
+    }
+  }
+
+  tryBuildSnowman() {
+    const g = this.game;
+    if (this.snowmanBuilt) return;
+    if (this.snowballsCollected < 3) {
+      g.showToast(`⛄ Dir fehlen noch ${3 - this.snowballsCollected} Schneekugel(n) – schau dich im Schneeland um!`, 3500);
+      return;
+    }
+    this.snowmanBuilt = true;
+    if (this.snowmanMarker) this.snowmanMarker.visible = false;
+    const { x, y, z } = this.snowmanSpot;
+    const giant = this.createSnowmanMesh(1.55, 0xff4d6d);
+    giant.position.set(x, y, z);
+    giant.rotation.y = 0.25;
+    g.scene.add(giant);
+    g.colliders.push({ type: 'cylinder', x, z, radius: 1.3, minY: y - 1, maxY: y + 5.2 });
+    sfx.victory();
+    g.fx.ringWave(new THREE.Vector3(x, y + 0.2, z), new THREE.Color(1.4, 2.4, 2.8), 6.5, 0.8);
+    g.fx.burst(new THREE.Vector3(x, y + 2.6, z), [new THREE.Color(2.6, 2.4, 1.0), new THREE.Color(1.4, 2.4, 2.8)], 60, { speed: 6, up: 4, size: 0.4, gravity: 3 });
+    if (g.inventory) g.inventory.addCoins(30, 'Schneemann gebaut');
+    if (g.progression) g.progression.addXp(50, 'Großer Schneemann');
+    g.showToast('⛄ Juhu! Du hast den großen Schneemann gebaut! (+30 🪙)', 5000);
+  }
+
+  // ---------- 8e. Giant illuminated Christmas Tree with ornaments, lights & gifts ----------
+  buildChristmasTree() {
+    const g = this.game;
+    const tx = 6;
+    const tz = -188;
+    const ty = winterHeight(tx, tz);
+    this.christmasTreePos = { x: tx, y: ty, z: tz };
+
+    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c3e26, flatShading: true });
+    const pineMat = new THREE.MeshLambertMaterial({ color: 0x1b5e3c, flatShading: true });
+    const snowMat = new THREE.MeshLambertMaterial({ color: 0xf7fbff, flatShading: true });
+    const starMat = new THREE.MeshLambertMaterial({ color: 0xffe45e, emissive: 0xffb703, emissiveIntensity: 1.7 });
+    const ornamentMats = [0xff3b5c, 0xffd166, 0x4cc9f0, 0xc77dff, 0xff70a6].map(c =>
+      new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.75 })
+    );
+    const fairyLightMat = new THREE.MeshLambertMaterial({ color: 0xfff3b0, emissive: 0xffd166, emissiveIntensity: 1.8 });
+
+    const tree = new THREE.Group();
+    tree.position.set(tx, ty, tz);
+    tree.scale.setScalar(1.28); // Taller and grander than every other tree in the biome!
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.9, 2.4, 8), trunkMat);
+    trunk.position.y = 1.2;
+    tree.add(trunk);
+
+    // 5 lush snow-dusted evergreen tiers
+    const tiers = [
+      { y: 3.4, r: 4.2, h: 3.2 },
+      { y: 5.4, r: 3.4, h: 2.9 },
+      { y: 7.2, r: 2.6, h: 2.6 },
+      { y: 8.8, r: 1.85, h: 2.3 },
+      { y: 10.2, r: 1.15, h: 1.9 }
+    ];
+    tiers.forEach((tr, idx) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(tr.r, tr.h, 10), pineMat);
+      cone.position.y = tr.y;
+      cone.castShadow = true;
+      tree.add(cone);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(tr.r * 0.82, tr.h * 0.42, 10), snowMat);
+      cap.position.y = tr.y + tr.h * 0.28;
+      tree.add(cap);
+
+      // Colorful glowing ornaments + warm fairy lights around every tier
+      const orbCount = Math.max(5, 12 - idx * 2);
+      for (let k = 0; k < orbCount; k++) {
+        const a = (k / orbCount) * Math.PI * 2 + idx * 0.6;
+        const rad = tr.r * 0.78;
+        const oy = tr.y - tr.h * 0.25 + (k % 2) * 0.45;
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), ornamentMats[(k + idx) % ornamentMats.length]);
+        orb.position.set(Math.cos(a) * rad, oy, Math.sin(a) * rad);
+        tree.add(orb);
+
+        const lightBulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), fairyLightMat);
+        const la = a + Math.PI / orbCount;
+        lightBulb.position.set(Math.cos(la) * (rad * 0.96), oy + 0.22, Math.sin(la) * (rad * 0.96));
+        tree.add(lightBulb);
+      }
+    });
+
+    // Radiant golden star on top of the tree
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), starMat);
+    star.position.y = 11.65;
+    star.scale.set(1, 1.25, 0.55);
+    tree.add(star);
+
+    // Colorful gift boxes underneath the tree
+    const giftColors = [0xff4d6d, 0x4cc9f0, 0x9d4edd, 0xffb703, 0x52b788];
+    const ribbonMat = new THREE.MeshLambertMaterial({ color: 0xffe66d });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.3;
+      const dist = 2.0 + (i % 2) * 1.1;
+      const sz = 0.75 + (i % 3) * 0.22;
+      const gx = Math.cos(a) * dist;
+      const gz = Math.sin(a) * dist;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(sz, sz * 0.85, sz), new THREE.MeshLambertMaterial({ color: giftColors[i % giftColors.length] }));
+      box.position.set(gx, sz * 0.42, gz);
+      box.rotation.y = a;
+      tree.add(box);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(sz + 0.04, sz * 0.88, 0.14), ribbonMat);
+      rib.position.set(gx, sz * 0.42, gz);
+      rib.rotation.y = a;
+      tree.add(rib);
+    }
+
+    this.staticGroup.add(tree);
+
+    // Warm golden glow light that ALWAYS shines around the Christmas tree
+    const treeLight = new THREE.PointLight(0xffd275, 3.6, 48);
+    treeLight.position.set(tx, ty + 8.5, tz);
+    g.scene.add(treeLight);
+    this.treeLight = treeLight;
+
+    // Soft magical halo sprite around the top star
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: createSoftSpriteTexture(),
+      color: new THREE.Color(2.6, 2.2, 0.9),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    halo.scale.setScalar(6.8);
+    halo.position.set(tx, ty + 14.9, tz);
+    g.scene.add(halo);
+    this.treeHalo = halo;
+
+    g.colliders.push({ type: 'cylinder', x: tx, z: tz, radius: 1.8, minY: ty - 1, maxY: ty + 14 });
+  }
+
+  // ---------- 8e2. Cozy glowing igloos, snow benches & festive lanterns ----------
+  buildIgloosAndDetails() {
+    const g = this.game;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f2f8ff';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#b4d2ee';
+    ctx.lineWidth = 3;
+    for (let row = 0; row < 6; row++) {
+      const y = row * 21 + 10;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+      for (let col = 0; col < 8; col++) {
+        const x = col * 32 + (row % 2) * 16;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 21); ctx.stroke();
+      }
+    }
+    const iglooTex = new THREE.CanvasTexture(c);
+    iglooTex.colorSpace = THREE.SRGBColorSpace;
+    iglooTex.wrapS = THREE.RepeatWrapping;
+
+    const iglooMat = new THREE.MeshLambertMaterial({ map: iglooTex, flatShading: false });
+    const warmDoorMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x7c502e, flatShading: true });
+    const snowMat = new THREE.MeshLambertMaterial({ color: 0xf7fbff, flatShading: true });
+    const lampMat = new THREE.MeshLambertMaterial({ color: 0xffe999, emissive: 0xffb703, emissiveIntensity: 1.3 });
+
+    // 2 cozy glowing igloos nestled near the Christmas tree & lake
+    const igloos = [
+      { x: 24, z: -172, rot: -0.95 },
+      { x: -34, z: -168, rot: 0.7 }
+    ];
+    igloos.forEach(ig => {
+      const y = winterHeight(ig.x, ig.z);
+      const grp = new THREE.Group();
+      grp.position.set(ig.x, y - 0.1, ig.z);
+      grp.rotation.y = ig.rot;
+
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(2.9, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), iglooMat);
+      dome.castShadow = true;
+      dome.receiveShadow = true;
+      grp.add(dome);
+
+      const tunnel = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.9, 14, 1, false, 0, Math.PI), iglooMat);
+      tunnel.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+      tunnel.position.set(0, 0, 2.75);
+      grp.add(tunnel);
+
+      // Warm cozy interior light glowing from the igloo doorway
+      const door = new THREE.Mesh(new THREE.CircleGeometry(0.88, 16, 0, Math.PI), warmDoorMat);
+      door.position.set(0, 0.02, 3.72);
+      grp.add(door);
+
+      // Little lantern post beside the igloo entrance
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.1, 6), woodMat);
+      post.position.set(1.65, 1.05, 3.1);
+      grp.add(post);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), lampMat);
+      orb.position.set(1.65, 2.2, 3.1);
+      grp.add(orb);
+
+      this.staticGroup.add(grp);
+      const pt = new THREE.PointLight(0xffcb69, 1.6, 16);
+      pt.position.set(ig.x + Math.sin(ig.rot) * 3.8, y + 1.4, ig.z + Math.cos(ig.rot) * 3.8);
+      g.scene.add(pt);
+      g.colliders.push({ type: 'cylinder', x: ig.x, z: ig.z, radius: 3.1, minY: y - 1, maxY: y + 3.2 });
+    });
+
+    // Cute snow-dusted wooden benches facing the frozen lake & Christmas tree
+    [
+      { x: -4, z: -186, rot: -1.1 },
+      { x: 14, z: -195, rot: -1.8 },
+      { x: -12, z: -214, rot: -0.4 }
+    ].forEach(bn => {
+      const y = winterHeight(bn.x, bn.z);
+      const b = new THREE.Group();
+      b.position.set(bn.x, y, bn.z);
+      b.rotation.y = bn.rot;
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 0.7), woodMat);
+      seat.position.y = 0.55;
+      b.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.65, 0.14), woodMat);
+      back.position.set(0, 0.95, -0.3);
+      back.rotation.x = -0.15;
+      b.add(back);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.08, 0.2), snowMat);
+      cap.position.set(0, 1.28, -0.34);
+      b.add(cap);
+      [-0.85, 0.85].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.55, 0.62), woodMat);
+        leg.position.set(lx, 0.27, 0);
+        b.add(leg);
+      });
+      this.staticGroup.add(b);
+    });
+
+    // Festive lantern posts ringing the Christmas tree plaza
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.25;
+      const lx = 6 + Math.cos(a) * 10.5;
+      const lz = -188 + Math.sin(a) * 10.5;
+      const ly = winterHeight(lx, lz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 2.8, 6), woodMat);
+      post.position.set(lx, ly + 1.4, lz);
+      this.staticGroup.add(post);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), lampMat);
+      orb.position.set(lx, ly + 2.95, lz);
+      this.staticGroup.add(orb);
+    }
+  }
+
+  // ---------- 8f. Cute hopping snow bunnies ----------
+  buildSnowBunnies() {
+    const g = this.game;
+    const spots = [
+      { x: -6, z: -162 }, { x: 12, z: -170 }, { x: -2, z: -198 },
+      { x: 18, z: -206 }, { x: -12, z: -228 }, { x: 8, z: -158 }
+    ];
+    spots.forEach((sp, i) => {
+      const y = winterHeight(sp.x, sp.z);
+      const mesh = createCritterLite('bunny', {
+        scale: 0.72,
+        colors: { body: 0xfbfdff, belly: 0xffffff, iris: i % 2 ? 0x5f86ff : 0xff70a6 },
+        glow: 0.2
+      });
+      mesh.position.set(sp.x, y, sp.z);
+      mesh.userData.baseY = y;
+      mesh.rotation.y = this.rng() * Math.PI * 2;
+      g.scene.add(mesh);
+      this.bunnies.push({
+        mesh,
+        homeX: sp.x,
+        homeZ: sp.z,
+        tx: sp.x,
+        tz: sp.z,
+        wait: this.rng() * 3,
+        seed: this.rng() * 10,
+        hop: 0
+      });
+    });
+  }
+
+  // ---------- 8g. Magical low ground mist drifting across the snow biome ----------
+  buildMagicMist() {
+    const count = 130;
+    this.mistBase = [];
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const a = this.rng() * Math.PI * 2;
+      const r = 6 + Math.sqrt(this.rng()) * (WINTER.r - 12);
+      const x = WINTER.x + Math.cos(a) * r;
+      const z = WINTER.z + Math.sin(a) * r;
+      const y = winterHeight(x, z) + 0.55 + this.rng() * 0.9;
+      this.mistBase.push({ x, y, z, ph: this.rng() * 100, sp: 0.25 + this.rng() * 0.35 });
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = z;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.mistMat = new THREE.PointsMaterial({
+      map: createSoftSpriteTexture(),
+      color: new THREE.Color(0.82, 0.93, 1.0),
+      size: 9.5,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    this.mist = new THREE.Points(geo, this.mistMat);
+    this.mist.frustumCulled = false;
+    this.game.scene.add(this.mist);
+  }
+
   // ---------- 8. Snow-covered fir trees (placed loosely so the plain stays wide & open) ----------
   okDecorSpot(x, z, pad = 2.5) {
     const r = Math.hypot(x - WINTER.x, z - WINTER.z);
     if (r > WINTER.r - 8) return false;
+    // Keep frozen lake, Christmas tree, igloos, waterfall & snowman spot open
     if (Math.hypot(x - WINTER_LAKE.x, z - WINTER_LAKE.z) < WINTER_LAKE.r + pad + 2) return false;
+    if (this.christmasTreePos && Math.hypot(x - this.christmasTreePos.x, z - this.christmasTreePos.z) < 12 + pad) return false;
+    if (this.snowmanSpot && Math.hypot(x - this.snowmanSpot.x, z - this.snowmanSpot.z) < 7 + pad) return false;
+    if (Math.hypot(x - 24, z - (-172)) < 7 + pad || Math.hypot(x - (-34), z - (-168)) < 7 + pad) return false;
+    if (Math.hypot(x - (WINTER_LAKE.x - WINTER_LAKE.r - 3), z - (WINTER_LAKE.z - 4)) < 12 + pad) return false;
     if (inMineArea(x, z)) return false;
     if (Math.hypot(x - WINTER_CAVE.x, z - (WINTER_CAVE.z + 16)) < 18 + pad) return false;
     if (Math.hypot(x - WINTER_PASS.x, z - WINTER_PASS.zEnd) < 13 + pad) return false;
@@ -1542,6 +2124,54 @@ export class WinterLand {
           });
         }
       }
+    }
+
+    // 4. Gently drifting magical ground mist & shimmering Christmas tree
+    if (this.mist && cam.z < -95) {
+      const pos = this.mist.geometry.attributes.position.array;
+      for (let i = 0; i < this.mistBase.length; i++) {
+        const m = this.mistBase[i];
+        pos[i * 3] = m.x + Math.sin(t * m.sp + m.ph) * 2.2;
+        pos[i * 3 + 1] = m.y + Math.sin(t * 0.6 + m.ph) * 0.25;
+        pos[i * 3 + 2] = m.z + Math.cos(t * m.sp * 0.8 + m.ph) * 2.2;
+      }
+      this.mist.geometry.attributes.position.needsUpdate = true;
+    }
+    if (this.treeHalo) {
+      const nightBoost = g.dayNight ? g.dayNight.night : 0;
+      const pulse = 5.0 + Math.sin(t * 2.5) * 0.7 + nightBoost * 2.2;
+      this.treeHalo.scale.setScalar(pulse);
+      this.treeHalo.material.opacity = 0.55 + nightBoost * 0.38 + Math.sin(t * 3.1) * 0.08;
+    }
+
+    // 5. Hopping snow bunnies
+    if (cam.z < -95 && this.bunnies.length) {
+      this.bunnies.forEach(b => {
+        const m = b.mesh;
+        b.wait -= delta;
+        const dx = b.tx - m.position.x;
+        const dz = b.tz - m.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.3) {
+          const step = Math.min(dist, 2.2 * delta);
+          m.position.x += (dx / dist) * step;
+          m.position.z += (dz / dist) * step;
+          m.rotation.y = Math.atan2(dx, dz);
+          b.hop += delta * 11;
+          m.position.y = winterHeight(m.position.x, m.position.z) + Math.abs(Math.sin(b.hop)) * 0.35;
+        } else {
+          m.position.y = winterHeight(m.position.x, m.position.z);
+          if (b.wait <= 0) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 2 + Math.random() * 8;
+            b.tx = b.homeX + Math.cos(ang) * rad;
+            b.tz = b.homeZ + Math.sin(ang) * rad;
+            b.wait = 2.0 + Math.random() * 3.5;
+          }
+          animateCritter(m, t, b.seed);
+        }
+        if (m.userData.face) blinkFace(m.userData.face, t + b.seed);
+      });
     }
   }
 }

@@ -173,9 +173,14 @@ export class WorldMap {
       g.collectibles.items.forEach(it => { if (it.kind === 'chest' && g.collectibles.isFound(it)) add(it.spot.x, it.spot.z, '🧰', ''); });
       g.npcs.list.forEach(n => add(n.x, n.z, '💬', ''));
     } else if (w.id === 'winter') {
-      add(WINTER_PASS.x, WINTER_PASS.zEnd, '🏔️', 'Bergpass');
+      add(WINTER_PASS.x, WINTER_PASS.zEnd, '🏔️', 'Schneebrücke');
       add(WINTER_LAKE.x, WINTER_LAKE.z, '🧊', 'Gefrorener See');
-      add(WINTER_CAVE.x, WINTER_CAVE.z + 6, '🕳️', 'Große Eishöhle');
+      add(WINTER_LAKE.x - WINTER_LAKE.r - 2, WINTER_LAKE.z - 4, '🌊', 'Gefrorener Wasserfall');
+      add(6, -188, '🎄', 'Weihnachtsbaum');
+      add(-10, -176, '⛄', 'Schneemann-Platz');
+      add(24, -172, '🏔️', 'Iglu');
+      add(-34, -168, '🏔️', 'Iglu');
+      add(WINTER_CAVE.x, WINTER_CAVE.z + 6, '⛏️', 'Große Eismine');
     } else if (w.id === 'forest') {
       add(FOREST.x, FOREST.z, '💜', 'Herz des Waldes');
       add(FOREST_ARENA.x, FOREST_ARENA.z, '🦋', 'Morvantas Lichtung');
