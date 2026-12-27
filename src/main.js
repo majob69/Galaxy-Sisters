@@ -31,6 +31,7 @@ import { Wildlife } from './wildlife.js';
 import { Challenges } from './challenges.js';
 import { Pet } from './pet.js';
 import { StarCastle, castleHeight, CASTLE } from './castle.js';
+import { WinterLand, winterHeight, WINTER, WINTER_PASS, inWinterArea, inWinterPass } from './winterland.js';
 import { WorldMap } from './worldmap.js';
 import { PhotoMode } from './photomode.js';
 import { WORLD_SEED, mulberry32, sfx } from './game/shared.js';
@@ -182,6 +183,8 @@ class GalaxySistersGame {
     // the fourth world: the star castle (portal in the forest after Morvanta)
     this.castle = new StarCastle(this);
     this.interactions.register(() => this.castle.getInteraction());
+    // Vast open snow region behind the northern mountains
+    this.winterLand = new WinterLand(this);
     this.worldMap = new WorldMap(this);
     this.photo = new PhotoMode(this);
 
@@ -236,13 +239,16 @@ class GalaxySistersGame {
   getTerrainHeight(x, z) {
     if (x > 300) return forestHeight(x, z); // the enchanted forest lies far to the east
     if (x < -300) return castleHeight(x, z); // the star castle floats far to the west
+    if (inWinterArea(x, z)) return winterHeight(x, z); // vast snow region behind the northern mountains
     return this.heightfield.height(x, z);
   }
 
-  // Walkable area: the valley, or the bowl of the enchanted forest
+  // Walkable area: the valley, the snow region behind the mountains, or the other worlds
   inWorldBounds(x, z) {
     if (x > 300) return Math.hypot(x - FOREST.x, z - FOREST.z) < FOREST.r + 2;
     if (x < -300) return Math.hypot(x - CASTLE.x, z - CASTLE.z) < CASTLE.r - 1;
+    if (inWinterArea(x, z)) return Math.hypot(x - WINTER.x, z - WINTER.z) <= WINTER.r - 2 || inWinterPass(x, z);
+    if (inWinterPass(x, z)) return true;
     return Math.abs(x) <= 96 && Math.abs(z) <= 96;
   }
 
@@ -263,6 +269,16 @@ class GalaxySistersGame {
       if (d > r) { pos.x = CASTLE.x + (dx / d) * r; pos.z = CASTLE.z + (dz / d) * r; }
       return;
     }
+    if (inWinterArea(pos.x, pos.z)) {
+      if (inWinterPass(pos.x, pos.z)) return;
+      const dx = pos.x - WINTER.x;
+      const dz = pos.z - WINTER.z;
+      const d = Math.hypot(dx, dz);
+      const r = WINTER.r - 3;
+      if (d > r) { pos.x = WINTER.x + (dx / d) * r; pos.z = WINTER.z + (dz / d) * r; }
+      return;
+    }
+    if (inWinterPass(pos.x, pos.z)) return;
     pos.x = Math.max(-96, Math.min(96, pos.x));
     pos.z = Math.max(-96, Math.min(96, pos.z));
   }
@@ -381,6 +397,7 @@ class GalaxySistersGame {
     this.saveGame.update(delta);
     this.updateApples(delta);
     this.snowBiome.update(delta);
+    this.winterLand.update(delta);
     this.arenaLock.update(delta);
     this.market.update(delta);
     this.houses.update(delta);

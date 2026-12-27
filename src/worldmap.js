@@ -8,6 +8,7 @@ import { LANDMARKS } from './spots.js';
 import { snowAt } from './biome.js';
 import { FOREST, FOREST_ARENA, CASTLE_PORTAL } from './forest.js';
 import { CASTLE } from './castle.js';
+import { WINTER, WINTER_LAKE, WINTER_CAVE, WINTER_PASS, inWinterArea } from './winterland.js';
 import { SISTER_ICONS } from './remote.js';
 
 const SIZE = 512;
@@ -15,6 +16,7 @@ const RES = 128;
 
 const WORLDS = [
   { id: 'valley', name: '🏔️ Himmelsgebirge', min: { x: -100, z: -100 }, max: { x: 100, z: 100 } },
+  { id: 'winter', name: '❄️ Schneeland', min: { x: WINTER.x - 95, z: WINTER.z - 95 }, max: { x: WINTER.x + 95, z: WINTER.z + 95 } },
   { id: 'forest', name: '🌲 Zauberwald', min: { x: FOREST.x - 70, z: FOREST.z - 70 }, max: { x: FOREST.x + 70, z: FOREST.z + 70 } },
   { id: 'castle', name: '🏰 Sternenschloss', min: { x: CASTLE.x - 58, z: CASTLE.z - 58 }, max: { x: CASTLE.x + 58, z: CASTLE.z + 58 } }
 ];
@@ -28,15 +30,18 @@ export class WorldMap {
     this.buildUI();
   }
 
-  worldOf(x) {
-    return x > 300 ? 'forest' : x < -300 ? 'castle' : 'valley';
+  worldOf(x, z = 0) {
+    if (x > 300) return 'forest';
+    if (x < -300) return 'castle';
+    if (inWinterArea(x, z)) return 'winter';
+    return 'valley';
   }
 
   available(id) {
     const g = this.game;
-    if (id === 'valley') return true;
-    if (id === 'forest') return g.forest.unlocked || this.worldOf(g.playerGroup.position.x) === 'forest';
-    return g.castle.unlocked || this.worldOf(g.playerGroup.position.x) === 'castle';
+    if (id === 'valley' || id === 'winter') return true;
+    if (id === 'forest') return g.forest.unlocked || this.worldOf(g.playerGroup.position.x, g.playerGroup.position.z) === 'forest';
+    return g.castle.unlocked || this.worldOf(g.playerGroup.position.x, g.playerGroup.position.z) === 'castle';
   }
 
   // ---------- UI ----------
@@ -78,7 +83,7 @@ export class WorldMap {
   }
 
   toggle(open = !this.isOpen) {
-    if (open) this.world = this.worldOf(this.game.playerGroup.position.x);
+    if (open) this.world = this.worldOf(this.game.playerGroup.position.x, this.game.playerGroup.position.z);
     this.modal.classList.toggle('open', open);
     if (open) this.render();
   }
@@ -125,6 +130,12 @@ export class WorldMap {
           else if (h > 14) { const k = Math.min(1, (h - 14) / 30); col = [130 + k * 100, 118 + k * 105, 150 + k * 90]; }
           else if (snowAt(x, z) > 0.5) col = [240, 246, 255];
           else { const k = Math.min(1, h / 12); col = [120 + k * 40, 196 - k * 30, 110 - k * 20]; }
+        } else if (w.id === 'winter') {
+          const r = Math.hypot(x - WINTER.x, z - WINTER.z);
+          const dl = Math.hypot(x - WINTER_LAKE.x, z - WINTER_LAKE.z);
+          if (dl < WINTER_LAKE.r) col = [155, 224, 255];
+          else if (r > WINTER.r - 6) col = [170, 195, 225];
+          else col = [242, 248, 255];
         } else if (w.id === 'forest') {
           const r = Math.hypot(x - FOREST.x, z - FOREST.z);
           col = r > FOREST.r + 4 ? [200, 170, 225] : [70 + h - 22, 70, 110];
@@ -146,6 +157,7 @@ export class WorldMap {
     const add = (x, z, icon, label) => out.push({ x, z, icon, label });
     if (w.id === 'valley') {
       add(0, 8, '⭐', 'Start');
+      add(WINTER_PASS.x, WINTER_PASS.zStart, '❄️', 'Pass zum Schneeland');
       add(22, -20, '🏛️', 'Tempel');
       add(-14, -8, '🛖', 'Dorf');
       g.houses.houses.forEach(h => add(h.x, h.z, h.own ? '🏡' : '🏠', h.own ? h.name : ''));
@@ -160,6 +172,10 @@ export class WorldMap {
       add(obby.x, obby.z, '🪜', 'Obby');
       g.collectibles.items.forEach(it => { if (it.kind === 'chest' && g.collectibles.isFound(it)) add(it.spot.x, it.spot.z, '🧰', ''); });
       g.npcs.list.forEach(n => add(n.x, n.z, '💬', ''));
+    } else if (w.id === 'winter') {
+      add(WINTER_PASS.x, WINTER_PASS.zEnd, '🏔️', 'Bergpass');
+      add(WINTER_LAKE.x, WINTER_LAKE.z, '🧊', 'Gefrorener See');
+      add(WINTER_CAVE.x, WINTER_CAVE.z + 6, '🕳️', 'Große Eishöhle');
     } else if (w.id === 'forest') {
       add(FOREST.x, FOREST.z, '💜', 'Herz des Waldes');
       add(FOREST_ARENA.x, FOREST_ARENA.z, '🦋', 'Morvantas Lichtung');
@@ -226,7 +242,7 @@ export class WorldMap {
     // open goals (same as the compass)
     let goals = [];
     try { goals = g.compass.getTargets ? g.compass.getTargets() : []; } catch (e) { goals = []; }
-    goals.filter(t => this.worldOf(t.x) === w.id && !String(t.id).startsWith('friend:')).forEach(t => {
+    goals.filter(t => this.worldOf(t.x, t.z) === w.id && !String(t.id).startsWith('friend:')).forEach(t => {
       const p = this.toCanvas(w, t.x, t.z);
       ctx.beginPath();
       ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
@@ -236,18 +252,18 @@ export class WorldMap {
     });
     // friends, pet, me
     g.remotes.list.forEach(r => {
-      if (!r.hasState || this.worldOf(r.group.position.x) !== w.id) return;
+      if (!r.hasState || this.worldOf(r.group.position.x, r.group.position.z) !== w.id) return;
       const p = this.toCanvas(w, r.group.position.x, r.group.position.z);
       ctx.font = '22px "Segoe UI Emoji", sans-serif';
       ctx.fillText(SISTER_ICONS[r.sister] || '⭐', p.x, p.y);
     });
-    if (g.pet && g.pet.mesh && this.worldOf(g.pet.mesh.position.x) === w.id) {
+    if (g.pet && g.pet.mesh && this.worldOf(g.pet.mesh.position.x, g.pet.mesh.position.z) === w.id) {
       const p = this.toCanvas(w, g.pet.mesh.position.x, g.pet.mesh.position.z);
       ctx.font = '16px "Segoe UI Emoji", sans-serif';
       ctx.fillText('🐾', p.x, p.y);
     }
     const pp = g.playerGroup.position;
-    if (this.worldOf(pp.x) === w.id) {
+    if (this.worldOf(pp.x, pp.z) === w.id) {
       const p = this.toCanvas(w, pp.x, pp.z);
       const ry = g.playerGroup.rotation.y;
       ctx.save();
