@@ -210,6 +210,7 @@ export class BlueHouseInterior {
     const W = HW * 2;
     const D = HD * 2;
     const H = 8.4;
+    const upperH = uy - fy;
 
     const grp = new THREE.Group();
     grp.position.set(cx, fy, cz);
@@ -460,7 +461,6 @@ export class BlueHouseInterior {
     // ==========================================
     // STAIRCASE TO 2ND FLOOR + UPPER FLOOR DECK
     // ==========================================
-    const upperH = uy - fy;
     const upperDepth = 7.6;
     const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.28, upperDepth), floorMat);
     upperDeck.position.set(0, upperH - 0.14, -HD + upperDepth / 2);
