@@ -111,27 +111,30 @@ export class ArenaLock {
   constructor(game) {
     this.game = game;
     this.locked = null;
+    this.promptArena = null;
+    this.declineUntil = 0;
     const g = game;
     this.arenas = [
       {
-        name: 'Vortox', x: VORTOX_ARENA.x, z: VORTOX_ARENA.z, r: VORTOX_ARENA.r, color: 0x7fe0ff, active: () => g.bossData.alive,
+        name: 'Vortox', icon: '👾', x: VORTOX_ARENA.x, z: VORTOX_ARENA.z, r: VORTOX_ARENA.r, color: 0x7fe0ff, active: () => g.bossData.alive,
         heal: () => { g.bossData.hp = g.bossData.maxHp; g.updateBossBar(); }
       },
       {
-        name: 'Morvanta', x: FOREST_ARENA.x, z: FOREST_ARENA.z, r: FOREST_ARENA.r, color: 0xff7ee3, world: 'forest', active: () => g.morvanta.d.alive && g.morvanta.d.awake,
+        name: 'Morvanta', icon: '🦋', x: FOREST_ARENA.x, z: FOREST_ARENA.z, r: FOREST_ARENA.r, color: 0xff7ee3, world: 'forest', active: () => g.morvanta.d.alive && g.morvanta.d.awake,
         heal: () => { g.morvanta.d.hp = g.morvanta.d.maxHp; }
       },
       {
-        name: 'Glaciel', x: g.glaciel.center.x, z: g.glaciel.center.z, r: 14, color: 0x9fe8ff, active: () => g.glaciel.d.alive && g.glaciel.d.awake,
+        name: 'Glaciel', icon: '❄️', x: g.glaciel.center.x, z: g.glaciel.center.z, r: 14, color: 0x9fe8ff, active: () => g.glaciel.d.alive && g.glaciel.d.awake,
         heal: () => { const d = g.glaciel.d; d.hp = d.maxHp; d.cr = this.glacielCrystals.slice(); }
       },
       {
-        name: 'Umbra', x: CASTLE.x, z: CASTLE.z, r: 20, color: 0xffd36e, world: 'castle', active: () => g.castle && g.castle.d.alive && g.castle.d.awake,
+        name: 'Umbra', icon: '🏰', x: CASTLE.x, z: CASTLE.z, r: 20, color: 0xffd36e, world: 'castle', active: () => g.castle && g.castle.d.alive && g.castle.d.awake,
         heal: () => { const d = g.castle.d; d.hp = d.maxHp; d.seals = [0, 0, 0, 0]; }
       }
     ];
     this.glacielCrystals = g.glaciel.d.cr.slice();
     this.exitArmed = 0;
+    this.buildPromptUI();
     const ringTex = runeRingTexture();
     this.arenas.forEach(a => {
       const y = g.getTerrainHeight(a.x, a.z);
@@ -159,6 +162,105 @@ export class ArenaLock {
       });
       a.y = y;
     });
+  }
+
+  get promptOpen() {
+    return !!this.promptArena;
+  }
+
+  // ---------- Arena entry confirmation modal ----------
+  buildPromptUI() {
+    const modal = document.createElement('div');
+    modal.id = 'arena-prompt-modal';
+    modal.className = 'arena-prompt-modal';
+    modal.innerHTML =
+      '<div class="arena-prompt-card clickable">' +
+      '  <div class="arena-prompt-ring"><span class="arena-prompt-icon" id="arena-prompt-icon">⚔️</span></div>' +
+      '  <h2 class="arena-prompt-title" id="arena-prompt-title">Bosskampf starten?</h2>' +
+      '  <p class="arena-prompt-text" id="arena-prompt-text">Möchtest du die Arena betreten und den Kampf beginnen?</p>' +
+      '  <div class="arena-prompt-actions">' +
+      '    <button type="button" class="arena-btn arena-btn-yes clickable" id="arena-btn-yes">⚔️ Ja, Kampf starten</button>' +
+      '    <button type="button" class="arena-btn arena-btn-no clickable" id="arena-btn-no">🛡️ Nein, draußen bleiben</button>' +
+      '  </div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    this.promptModal = modal;
+    this.promptIcon = modal.querySelector('#arena-prompt-icon');
+    this.promptTitle = modal.querySelector('#arena-prompt-title');
+    this.promptText = modal.querySelector('#arena-prompt-text');
+    modal.querySelector('#arena-btn-yes').addEventListener('click', () => this.acceptFight());
+    modal.querySelector('#arena-btn-no').addEventListener('click', () => this.declineFight());
+    window.addEventListener('keydown', (e) => {
+      if (!this.promptArena) return;
+      if (e.code === 'Escape') this.declineFight();
+      else if (e.code === 'Enter') this.acceptFight();
+    });
+  }
+
+  showPrompt(a) {
+    const g = this.game;
+    this.promptArena = a;
+    if (g.moveVel) g.moveVel.set(0, 0, 0);
+    if (g.joystickDelta) { g.joystickDelta.x = 0; g.joystickDelta.y = 0; }
+    this.promptIcon.textContent = a.icon || '⚔️';
+    this.promptTitle.textContent = `Kampf gegen ${a.name}?`;
+    this.promptText.textContent = `Möchtest du die Arena von ${a.name} betreten und den Kampf starten?`;
+    this.promptModal.classList.add('open');
+    g.fx.ringWave(g.playerGroup.position.clone(), new THREE.Color(a.color).multiplyScalar(1.5), 3.2, 0.5);
+    sfx.magicSkill(1);
+  }
+
+  acceptFight() {
+    const a = this.promptArena;
+    if (!a) return;
+    const g = this.game;
+    this.promptArena = null;
+    this.promptModal.classList.remove('open');
+
+    // Teleport player cleanly inside the arena
+    const pp = g.playerGroup.position;
+    const dx = pp.x - a.x;
+    const dz = pp.z - a.z;
+    const d = Math.max(0.01, Math.hypot(dx, dz));
+    const nx = dx / d;
+    const nz = dz / d;
+    const tx = a.x + nx * Math.max(3, a.r - 3.6);
+    const tz = a.z + nz * Math.max(3, a.r - 3.6);
+    const ty = g.getTerrainHeight(tx, tz);
+    pp.set(tx, ty, tz);
+    g.playerVelY = 0;
+    if (g.moveVel) g.moveVel.set(0, 0, 0);
+    // Face towards the center of the arena
+    g.playerGroup.rotation.y = Math.atan2(a.x - tx, a.z - tz);
+
+    this.locked = a;
+    const col = new THREE.Color(a.color).multiplyScalar(1.7);
+    g.fx.ringWave(pp.clone(), col, 5.5, 0.7);
+    g.fx.burst(pp.clone().setY(pp.y + 1.1), [col, new THREE.Color(2.4, 2.2, 1.4)], 36, { speed: 4.5, up: 3.5, size: 0.4, gravity: 2.5 });
+    sfx.bossSpin();
+    g.showToast(`⚔️ Kampf gegen ${a.name} gestartet! Die Arena ist versiegelt.`, 4500);
+  }
+
+  declineFight() {
+    const a = this.promptArena;
+    if (!a) return;
+    const g = this.game;
+    this.promptArena = null;
+    this.promptModal.classList.remove('open');
+    this.declineUntil = performance.now() + 2200;
+
+    // Gently push player outside the ring so they stay out of the arena
+    const pp = g.playerGroup.position;
+    const dx = pp.x - a.x;
+    const dz = pp.z - a.z;
+    const d = Math.max(0.01, Math.hypot(dx, dz));
+    const nx = dx / d;
+    const nz = dz / d;
+    const ox = a.x + nx * (a.r + 2.4);
+    const oz = a.z + nz * (a.r + 2.4);
+    pp.set(ox, g.getTerrainHeight(ox, oz), oz);
+    if (g.moveVel) g.moveVel.set(0, 0, 0);
+    g.showToast(`🛡️ Du bleibst außerhalb der Arena von ${a.name}.`, 2500);
   }
 
   // Keep a boss (or anything) inside an arena
@@ -241,10 +343,25 @@ export class ArenaLock {
         s.position.set(a.x + Math.cos(ang) * a.r, a.y + 6.5 + Math.sin(t * 2 + i) * 0.6, a.z + Math.sin(ang) * a.r);
       });
 
-      if (!this.locked && active && d < a.r - 0.6 && !g.isDowned) {
-        this.locked = a;
-        sfx.bossSpin();
-        g.showToast(`🔒 Die Arena ist versiegelt! Besiege ${a.name}, um sie wieder zu verlassen.`, 5000);
+      if (!this.locked && active && sameWorld && !g.isDowned) {
+        // Outer barrier: player cannot walk into the arena without confirming
+        if (d < a.r + 0.6) {
+          const dd = Math.max(0.01, d);
+          const nx = (pp.x - a.x) / dd;
+          const nz = (pp.z - a.z) / dd;
+          const bx = a.x + nx * (a.r + 0.6);
+          const bz = a.z + nz * (a.r + 0.6);
+          pp.x = bx;
+          pp.z = bz;
+          if (g.moveVel) {
+            const inward = g.moveVel.x * nx + g.moveVel.z * nz;
+            if (inward < 0) { g.moveVel.x -= nx * inward; g.moveVel.z -= nz * inward; }
+          }
+        }
+        // Touching the glowing ring opens the confirmation prompt
+        if (d < a.r + 0.9 && !this.promptArena && performance.now() > this.declineUntil) {
+          this.showPrompt(a);
+        }
       }
     });
 

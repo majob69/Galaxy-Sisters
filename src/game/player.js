@@ -222,7 +222,7 @@ export const playerMethods = {
 
 
   doJump() {
-    if (this.isDowned) return;
+    if (this.isDowned || (this.arenaLock && this.arenaLock.promptOpen)) return;
     if (this.isGrabbed) {
       this.morvanta.onJumpWhileGrabbed();
       return;
@@ -268,7 +268,7 @@ export const playerMethods = {
       moveX += this.joystickDelta.x;
       moveZ += this.joystickDelta.y;
     }
-    if (this.isDowned || this.isGrabbed || (this.photo && this.photo.active)) {
+    if (this.isDowned || this.isGrabbed || (this.photo && this.photo.active) || (this.arenaLock && this.arenaLock.promptOpen)) {
       moveX = 0;
       moveZ = 0;
     }

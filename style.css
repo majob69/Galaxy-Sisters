@@ -2572,3 +2572,119 @@ body.photo-mode > *:not(#canvas-container):not(#photo-panel):not(.photo-flash) {
     font-size: 0.72rem;
   }
 }
+
+/* Arena entry confirmation prompt with animated magic ring */
+.arena-prompt-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(40, 20, 90, 0.55), rgba(10, 6, 26, 0.78));
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.arena-prompt-modal.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.arena-prompt-card {
+  width: min(420px, 90vw);
+  padding: 26px 24px 22px;
+  border-radius: 26px;
+  background: linear-gradient(155deg, rgba(44, 24, 92, 0.96), rgba(24, 14, 58, 0.96));
+  border: 2px solid rgba(199, 125, 255, 0.7);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55), 0 0 35px rgba(157, 78, 221, 0.45);
+  text-align: center;
+  color: #fff;
+  transform: scale(0.84) translateY(18px);
+  transition: transform 0.34s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+.arena-prompt-modal.open .arena-prompt-card {
+  transform: scale(1) translateY(0);
+}
+
+.arena-prompt-ring {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(199, 125, 255, 0.35), rgba(127, 224, 255, 0.12));
+  border: 3px solid #c77dff;
+  box-shadow: 0 0 22px rgba(199, 125, 255, 0.75), inset 0 0 16px rgba(127, 224, 255, 0.45);
+  animation: arenaRingPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes arenaRingPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(199, 125, 255, 0.7); }
+  50% { transform: scale(1.09); box-shadow: 0 0 32px rgba(127, 224, 255, 0.95); }
+}
+
+.arena-prompt-icon {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.arena-prompt-title {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffe8a3;
+  text-shadow: 0 2px 10px rgba(255, 214, 102, 0.45);
+}
+
+.arena-prompt-text {
+  margin: 0 0 20px;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  color: #e9dcff;
+}
+
+.arena-prompt-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.arena-btn {
+  flex: 1 1 155px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.arena-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.arena-btn:active {
+  transform: translateY(0);
+}
+
+.arena-btn-yes {
+  background: linear-gradient(135deg, #ff5ea8, #9d4edd);
+  border-color: rgba(255, 214, 240, 0.65);
+  box-shadow: 0 8px 22px rgba(255, 94, 168, 0.4);
+}
+
+.arena-btn-no {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(220, 200, 255, 0.35);
+}

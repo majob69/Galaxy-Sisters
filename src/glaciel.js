@@ -241,7 +241,7 @@ export class Glaciel {
     return done ? [] : [{ id: 'glaciel', icon: '❄️', label: 'Glaciel', x: this.center.x, z: this.center.z }];
   }
 
-  candidates(range = ARENA_RADIUS + 6) {
+  candidates(range = ARENA_RADIUS) {
     const g = this.game;
     const out = [];
     const close = (p) => Math.hypot(p.x - this.center.x, p.z - this.center.z) < range;

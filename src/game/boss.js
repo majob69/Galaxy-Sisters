@@ -281,11 +281,12 @@ export const bossMethods = {
   },
 
 
-  // Nearest visible sister (local or remote): the boss chases whoever is closest
+  // Nearest visible sister inside the arena (local or remote): the boss only chases sisters inside
   getBossTarget() {
     let best = null;
     let bestDist = Infinity;
     const consider = (pos) => {
+      if (Math.hypot(pos.x - VORTOX_ARENA.x, pos.z - VORTOX_ARENA.z) > VORTOX_ARENA.r) return;
       const d = pos.distanceTo(this.bossGroup.position);
       if (d < bestDist) { bestDist = d; best = pos; }
     };
