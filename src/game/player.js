@@ -343,16 +343,12 @@ export const playerMethods = {
         }
       }
 
-      this.playerDress.rotation.z = Math.sin(Date.now() * 0.015) * 0.04;
-
       if (this.isSwimming) {
         this.spawnSwimRipple(false);
       } else if (this.isGrounded) {
         this.spawnRunningParticle();
       }
       this.playFootstep(moveStep);
-    } else {
-      this.playerDress.rotation.z = 0;
     }
 
     // World boundary protection (Allows scaling the surrounding mountain peaks)

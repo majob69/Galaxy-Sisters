@@ -190,15 +190,41 @@ export class ChibiRig {
       return pivot;
     });
 
-    // Bell skirt
+    // Bell skirt pivoted at waist so the whole skirt, hem, ruffle & back bow animate smoothly!
+    this.skirtGroup = new THREE.Group();
+    this.skirtGroup.position.set(0, 0.98, 0);
+    this.hips.add(this.skirtGroup);
     // Bottom -> top so the lathe faces point outwards
     const skirtProfile = [
       new THREE.Vector2(0.5, -0.02), new THREE.Vector2(0.56, 0.0), new THREE.Vector2(0.52, 0.06),
       new THREE.Vector2(0.4, 0.25), new THREE.Vector2(0.28, 0.4), new THREE.Vector2(0.22, 0.46)
     ];
-    this.skirt = this.mesh(new THREE.LatheGeometry(skirtProfile, 18), M.dress, this.hips, 0, 0.52, 0);
-    const hem = this.mesh(new THREE.TorusGeometry(0.535, 0.025, 6, 24), M.trim, this.hips, 0, 0.53, 0);
+    this.skirtMesh = this.mesh(new THREE.LatheGeometry(skirtProfile, 20), M.dress, this.skirtGroup, 0, -0.46, 0);
+    this.skirt = this.skirtGroup;
+    const hem = this.mesh(new THREE.TorusGeometry(0.535, 0.025, 6, 24), M.trim, this.skirtGroup, 0, -0.45, 0);
     hem.rotation.x = Math.PI / 2;
+    // Cute layered petticoat frill peeking underneath the skirt hem
+    const frill = this.mesh(new THREE.TorusGeometry(0.49, 0.036, 6, 20), M.bodice, this.skirtGroup, 0, -0.48, 0);
+    frill.rotation.x = Math.PI / 2;
+    // Decorative waist bow at the back with fluttering ribbon tails
+    const bowCenter = this.mesh(new THREE.SphereGeometry(0.065, 8, 8), M.trim, this.skirtGroup, 0, -0.02, -0.24);
+    bowCenter.scale.set(1.1, 0.85, 0.7);
+    [-1, 1].forEach(side => {
+      const loop = this.mesh(new THREE.SphereGeometry(0.11, 8, 8), M.trim, this.skirtGroup, side * 0.12, -0.01, -0.26);
+      loop.scale.set(1.3, 0.72, 0.42);
+      loop.rotation.z = side * -0.22;
+    });
+    this.ribbonTails = [-1, 1].map(side => {
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(side * 0.06, -0.05, -0.26);
+      this.skirtGroup.add(tailPivot);
+      const ribbon = this.mesh(new THREE.BoxGeometry(0.065, 0.34, 0.02), M.trim, tailPivot, side * 0.02, -0.17, 0);
+      ribbon.rotation.z = side * 0.18;
+      return tailPivot;
+    });
+    this.skirtSwayX = 0;
+    this.skirtSwayZ = 0;
+    this.skirtFlare = 1;
 
     // Torso: bodice, belt, emblem, puff sleeves
     this.torso = new THREE.Group();
@@ -264,12 +290,27 @@ export class ChibiRig {
     cap.scale.set(1.02, 1, 1);
     const back = this.mesh(new THREE.SphereGeometry(HEAD_R + 0.04, 20, 16, Math.PI, Math.PI, 0, Math.PI * 0.8), M.hair, this.head, 0, 0.0, -0.02);
     back.scale.set(1.04, 1.02, 1.06);
-    for (let i = 0; i < 6; i++) {
-      const t = (i / 5) * 2 - 1;
-      const bang = this.mesh(new THREE.SphereGeometry(0.12, 10, 8), M.hair, this.head, t * 0.3, 0.2 - Math.abs(t) * 0.07, 0.33 - Math.abs(t) * 0.1);
-      bang.scale.set(0.9, 1.2, 0.55);
-      bang.rotation.set(-0.35, t * 0.5, -t * 0.35);
+    // Layered anime bangs (8 fine strands) + cute bouncing ahoge strand on top
+    for (let i = 0; i < 8; i++) {
+      const t = (i / 7) * 2 - 1;
+      const bang = this.mesh(
+        new THREE.ConeGeometry(0.085, 0.26 - Math.abs(t) * 0.04, 6),
+        i % 3 === 0 ? M.hairShade : M.hair,
+        this.head,
+        t * 0.31,
+        0.19 - Math.abs(t) * 0.06,
+        0.35 - Math.abs(t) * 0.11
+      );
+      bang.scale.set(1.05, 1.0, 0.55);
+      bang.rotation.set(Math.PI + 0.32, t * 0.45, t * 0.28);
     }
+    this.ahoge = new THREE.Group();
+    this.ahoge.position.set(0.03, HEAD_R + 0.02, 0.04);
+    this.head.add(this.ahoge);
+    const ahogeStrand = this.mesh(new THREE.ConeGeometry(0.045, 0.22, 6), M.hair, this.ahoge, 0.03, 0.09, 0);
+    ahogeStrand.rotation.z = -0.38;
+    ahogeStrand.rotation.x = 0.15;
+
     this.hairStyleGroup = new THREE.Group();
     this.head.add(this.hairStyleGroup);
 
@@ -294,49 +335,125 @@ export class ChibiRig {
     this.hairBack = new THREE.Group();
     this.hairBack.position.set(0, -0.05, -0.2);
     g.add(this.hairBack);
+    this.sideLocks = [];
+
     const lock = (parent, x, y, z, r, len, rx = 0, rz = 0, mat = M.hair) => {
       const m = this.mesh(new THREE.CapsuleGeometry(r, len, 4, 10), mat, parent, x, y, z);
       m.rotation.set(rx, 0, rz);
       return m;
     };
 
+    // Animated layered face-framing side strands (2 per side for every sister!)
+    [-1, 1].forEach(side => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.36, 0.04, 0.12);
+      g.add(pivot);
+      lock(pivot, 0, -0.28, 0, 0.072, 0.44, 0.08, side * 0.06, M.hair);
+      lock(pivot, side * 0.04, -0.22, -0.05, 0.055, 0.36, 0.1, side * 0.14, M.hairShade);
+      // Tapered tip
+      const tip = this.mesh(new THREE.ConeGeometry(0.055, 0.18, 6), M.hair, pivot, side * 0.01, -0.56, 0.02);
+      tip.rotation.x = Math.PI;
+      this.sideLocks.push({ pivot, side });
+    });
+
     if (style === 'long' || style === 'wavy' || style === 'flowing') {
-      const length = style === 'flowing' ? 0.95 : 0.8;
-      const width = style === 'flowing' ? 1.25 : 1.1;
-      const panel = lock(this.hairBack, 0, -0.55, -0.08, 0.3, length, 0.12);
-      panel.scale.set(width, 1, 0.5);
-      // Side locks framing the face
-      [-1, 1].forEach(side => {
-        lock(g, side * 0.37, -0.32, 0.12, 0.085, 0.5, 0.1, side * 0.08);
-        if (style !== 'long') lock(this.hairBack, side * 0.3, -0.62, 0.02, 0.1, length * 0.8, 0.1, side * -0.15, M.hairShade);
-      });
-      if (style === 'wavy') {
-        for (let i = 0; i < 5; i++) {
-          const wave = this.mesh(new THREE.SphereGeometry(0.13, 10, 8), M.hairShade, this.hairBack, (i - 2) * 0.13, -1.0 - Math.abs(i - 2) * 0.04, -0.08);
-          wave.scale.set(1, 0.8, 0.7);
-        }
+      const length = style === 'flowing' ? 0.98 : 0.84;
+      // 7 layered overlapping back hair strands for rich anime volume
+      for (let i = -3; i <= 3; i++) {
+        const edge = Math.abs(i) / 3;
+        const strandLen = length * (1.0 - edge * 0.18);
+        const strandMat = Math.abs(i) % 2 === 1 ? M.hairShade : M.hair;
+        const st = lock(
+          this.hairBack,
+          i * 0.115,
+          -0.48 - (1 - edge) * 0.08,
+          -0.08 + edge * 0.07,
+          0.11 - edge * 0.015,
+          strandLen,
+          0.12 + edge * 0.04,
+          i * -0.055,
+          strandMat
+        );
+        st.scale.set(1.05, 1, 0.65);
+        // Tapered pointed anime hair tips
+        const tip = this.mesh(new THREE.ConeGeometry(0.085, 0.22, 6), strandMat, this.hairBack, i * 0.12, -0.52 - strandLen * 0.56, -0.06 + edge * 0.07);
+        tip.rotation.x = Math.PI + 0.12;
       }
+
+      if (style === 'long') {
+        // Luna hair accessories: crescent moon hair clip + pearl hair chain + tiny side bow
+        const clip = this.mesh(new THREE.TorusGeometry(0.075, 0.02, 6, 14, Math.PI * 1.35), M.emblem, g, -0.34, 0.18, 0.24);
+        clip.rotation.set(0.2, -0.6, 0.8);
+        for (let p = 0; p < 5; p++) {
+          const ang = -0.7 + p * 0.35;
+          this.mesh(new THREE.SphereGeometry(0.032, 8, 8), M.bodice, g, Math.sin(ang) * 0.44, 0.28 + Math.cos(ang) * 0.08, Math.cos(ang) * 0.22);
+        }
+        const bow = this.mesh(new THREE.SphereGeometry(0.055, 8, 8), M.trim, g, 0.35, 0.16, 0.22);
+        bow.scale.set(1.4, 0.7, 0.5);
+      }
+
+      if (style === 'wavy') {
+        // Extra bouncy curl tips for Stella
+        for (let i = 0; i < 6; i++) {
+          const wave = this.mesh(new THREE.SphereGeometry(0.12, 10, 8), i % 2 ? M.hair : M.hairShade, this.hairBack, (i - 2.5) * 0.13, -0.98 - Math.abs(i - 2.5) * 0.04, -0.06);
+          wave.scale.set(1, 0.85, 0.72);
+        }
+        // Stella hair accessories: golden star hairpins + starry headband
+        const band = this.mesh(new THREE.TorusGeometry(HEAD_R + 0.04, 0.022, 6, 22, Math.PI), M.trim, g, 0, 0.06, 0.04);
+        band.rotation.x = -0.32;
+        [-1, 1].forEach(side => {
+          const star = this.mesh(new THREE.OctahedronGeometry(0.065, 0), M.emblem, g, side * 0.33, 0.2, 0.25);
+          star.scale.set(1, 1, 0.45);
+          star.rotation.y = side * 0.55;
+        });
+        const miniStar = this.mesh(new THREE.OctahedronGeometry(0.05, 0), M.emblem, g, 0.24, 0.27, 0.29);
+        miniStar.scale.set(1, 1, 0.45);
+      }
+
       if (style === 'flowing') {
-        const swirl = lock(this.hairBack, 0.45, -0.75, -0.05, 0.14, 0.7, 0.2, -0.5, M.hairShade);
-        swirl.scale.set(1, 1, 0.8);
+        // Extra swirling galaxy strands for Planeta
+        const swirl = lock(this.hairBack, 0.46, -0.76, -0.05, 0.13, 0.72, 0.2, -0.48, M.hairShade);
+        swirl.scale.set(1, 1, 0.75);
+        const swirlL = lock(this.hairBack, -0.42, -0.7, -0.05, 0.11, 0.62, 0.18, 0.42, M.hair);
+        swirlL.scale.set(1, 1, 0.75);
+        // Planeta hair accessories: mini ringed planet hair clip + glowing galaxy beads in the hair
+        const pGroup = new THREE.Group();
+        pGroup.position.set(0.35, 0.19, 0.22);
+        pGroup.rotation.y = 0.6;
+        g.add(pGroup);
+        this.mesh(new THREE.SphereGeometry(0.052, 10, 8), M.emblem, pGroup, 0, 0, 0);
+        const pRing = this.mesh(new THREE.TorusGeometry(0.09, 0.014, 6, 18), M.trim, pGroup, 0, 0, 0);
+        pRing.rotation.x = 1.25;
+        [[-0.22, -0.45], [0.18, -0.62], [-0.08, -0.78], [0.28, -0.35]].forEach(([bx, by]) => {
+          this.mesh(new THREE.OctahedronGeometry(0.042, 0), M.emblem, this.hairBack, bx, by, -0.14);
+        });
       }
     } else if (style === 'twintails') {
+      // Sol: golden sun headband + glowing sun hair ties with ribbons + fuller layered twin tails
+      const band = this.mesh(new THREE.TorusGeometry(HEAD_R + 0.042, 0.024, 6, 22, Math.PI), M.emblem, g, 0, 0.08, 0.04);
+      band.rotation.x = -0.28;
       [-1, 1].forEach(side => {
-        const tie = this.mesh(new THREE.SphereGeometry(0.08, 8, 8), M.trim, g, side * 0.4, 0.12, -0.08);
-        tie.scale.set(1, 1, 1);
+        // Sun-beaded hair tie + little ribbon bows
+        this.mesh(new THREE.SphereGeometry(0.085, 8, 8), M.trim, g, side * 0.4, 0.12, -0.08);
+        const sunGem = this.mesh(new THREE.OctahedronGeometry(0.06, 0), M.emblem, g, side * 0.43, 0.16, 0.0);
+        sunGem.scale.set(1, 1, 0.5);
         const tail = new THREE.Group();
         tail.position.set(side * 0.45, 0.1, -0.1);
         tail.rotation.z = side * 0.55;
         this.hairBack.add(tail);
-        const t1 = lock(tail, 0, -0.35, 0, 0.13, 0.5, 0, 0);
+        const t1 = lock(tail, 0, -0.35, 0, 0.13, 0.52, 0, 0, M.hair);
         t1.scale.set(1, 1, 0.8);
-        lock(tail, side * 0.05, -0.75, 0, 0.09, 0.35, 0, side * -0.3, M.hairShade);
+        lock(tail, side * 0.07, -0.42, -0.05, 0.085, 0.46, 0.08, side * -0.16, M.hairShade);
+        lock(tail, side * 0.04, -0.78, 0, 0.09, 0.36, 0, side * -0.3, M.hairShade);
+        const tip = this.mesh(new THREE.ConeGeometry(0.075, 0.22, 6), M.hair, tail, side * 0.1, -1.04, 0);
+        tip.rotation.set(Math.PI, 0, side * 0.3);
         tail.position.sub(this.hairBack.position);
       });
-      // Spiky crown
-      for (let i = 0; i < 5; i++) {
-        const spike = this.mesh(new THREE.ConeGeometry(0.07, 0.22, 6), M.hair, g, (i - 2) * 0.12, 0.44 - Math.abs(i - 2) * 0.03, -0.02);
-        spike.rotation.z = (i - 2) * -0.35;
+      // Layered fiery crown strands
+      for (let i = 0; i < 7; i++) {
+        const off = i - 3;
+        const spike = this.mesh(new THREE.ConeGeometry(0.065, 0.24, 6), i % 2 ? M.hairShade : M.hair, g, off * 0.095, 0.44 - Math.abs(off) * 0.025, -0.02);
+        spike.rotation.z = off * -0.28;
       }
     }
   }
@@ -524,6 +641,85 @@ export class ChibiRig {
     const sway = cartWind || ((state.moving || state.swimming ? 0.25 : 0) + (!state.grounded ? -0.2 : 0));
     this.hairSway += (sway - this.hairSway) * 0.1;
     if (this.hairBack) this.hairBack.rotation.x = this.hairSway + Math.sin(t * 2) * 0.03;
+
+    // Animated ahoge & face-framing side strands
+    if (this.ahoge) {
+      this.ahoge.rotation.z = Math.sin(t * (state.moving ? 10 : 3.2)) * (state.moving ? 0.18 : 0.06);
+      this.ahoge.rotation.x = this.hairSway * 0.5;
+    }
+    if (this.sideLocks) {
+      this.sideLocks.forEach(({ pivot, side }) => {
+        pivot.rotation.x = this.hairSway * 0.45 + Math.sin(t * 4 + side) * 0.04;
+        pivot.rotation.z = side * (0.04 + Math.abs(Math.sin(this.walkPhase)) * (state.moving ? 0.09 : 0));
+      });
+    }
+
+    // Dynamic skirt & back-ribbon animation (tailored to walking, hopping, floating, jumping & minecart)
+    if (this.skirtGroup) {
+      let targetSkirtX = 0;
+      let targetSkirtZ = 0;
+      let targetFlare = 1.0;
+
+      if (state.downed) {
+        targetSkirtX = 0;
+        targetSkirtZ = 0;
+        targetFlare = 1.0;
+      } else if (state.ridingCart) {
+        const sp = Math.min(1, Math.max(0, ((state.cartSpeed || 6.5) - 6.5) / 22));
+        targetSkirtX = 0.22 + sp * 0.22 + Math.sin(t * 14) * 0.04;
+        targetSkirtZ = -(state.cartBank || 0) * 0.6;
+        targetFlare = 1.06 + sp * 0.08;
+      } else if (!state.grounded) {
+        // Parachute-like flare while jumping or falling
+        targetSkirtX = state.velY > 0 ? -0.1 : 0.16;
+        targetFlare = state.velY > 0 ? 1.06 : 1.15;
+      } else if (state.moving) {
+        if (this.sisterIdx === 1) {
+          // Stella: bouncy hop-skirt flare on every little jump step
+          const hop = Math.abs(Math.sin(this.walkPhase));
+          targetSkirtX = 0.12 + hop * 0.1;
+          targetSkirtZ = Math.sin(this.walkPhase) * 0.16;
+          targetFlare = 1.0 + hop * 0.12;
+        } else if (this.sisterIdx === 2) {
+          // Sol: airy floating breeze under the skirt
+          targetSkirtX = 0.14 + Math.sin(t * 4.5) * 0.06;
+          targetSkirtZ = Math.sin(t * 3.2) * 0.08;
+          targetFlare = 1.08 + Math.sin(t * 5) * 0.05;
+        } else if (this.sisterIdx === 3) {
+          // Planeta: sleek, brisk trailing flow
+          targetSkirtX = 0.18 + Math.abs(Math.sin(this.walkPhase)) * 0.05;
+          targetSkirtZ = Math.sin(this.walkPhase) * 0.11;
+          targetFlare = 1.04;
+        } else {
+          // Luna: playful swaying hip-to-skirt swing
+          targetSkirtX = 0.1 + Math.abs(Math.sin(this.walkPhase)) * 0.06;
+          targetSkirtZ = Math.sin(this.walkPhase) * 0.19;
+          targetFlare = 1.03 + Math.abs(Math.sin(this.walkPhase)) * 0.05;
+        }
+      } else {
+        // Gentle idle breeze (Sol's skirt gently floats even while hovering in place)
+        targetSkirtX = this.sisterIdx === 2 ? 0.06 + Math.sin(t * 3.0) * 0.05 : Math.sin(t * 1.9) * 0.025;
+        targetSkirtZ = Math.sin(t * 1.5) * 0.025;
+        targetFlare = this.sisterIdx === 2 ? 1.06 + Math.sin(t * 3.2) * 0.03 : 1.0;
+      }
+
+      const sk = Math.min(1, delta * 10);
+      this.skirtSwayX += (targetSkirtX - this.skirtSwayX) * sk;
+      this.skirtSwayZ += (targetSkirtZ - this.skirtSwayZ) * sk;
+      this.skirtFlare += (targetFlare - this.skirtFlare) * sk;
+
+      this.skirtGroup.rotation.x = this.skirtSwayX;
+      this.skirtGroup.rotation.z = this.skirtSwayZ;
+      this.skirtGroup.scale.set(this.skirtFlare, 1 / Math.sqrt(this.skirtFlare), this.skirtFlare);
+
+      // Fluttering back bow ribbons
+      if (this.ribbonTails) {
+        this.ribbonTails.forEach((tail, idx) => {
+          const flutter = Math.sin(t * (state.moving || state.ridingCart ? 11 : 3.2) + idx * 1.4);
+          tail.rotation.x = 0.18 + this.hairSway * 0.85 + flutter * (state.moving || state.ridingCart ? 0.2 : 0.06);
+        });
+      }
+    }
   }
 }
 
