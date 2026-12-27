@@ -211,7 +211,11 @@ export class WinterLand {
     for (let i = 0; i < pos.count; i++) {
       const wx = pos.getX(i) + WINTER.x;
       const wz = pos.getZ(i) + WINTER.z;
-      const wy = winterHeight(wx, wz);
+      let wy = winterHeight(wx, wz);
+      // Drop the snow ground cleanly down under the bridge so snow never pokes onto the bridge deck
+      if (wz > WINTER_PASS.zEnd + 0.5) {
+        wy -= smoothstep(WINTER_PASS.zEnd + 0.5, WINTER_PASS.zEnd + 14, wz) * 14;
+      }
       pos.setY(i, wy);
       const slopeTint = Math.min(1, Math.max(0, (wy - 9) / 18));
       colors[i * 3] = 0.97 - slopeTint * 0.14;
@@ -323,10 +327,10 @@ export class WinterLand {
       plank.receiveShadow = true;
       this.staticGroup.add(plank);
 
-      // 3. Snowy curb trim along both sides of the bridge
+      // 3. Stone curb trim along both sides of the bridge (no snow sitting on the bridge surface)
       [-w / 2 + 0.55, w / 2 - 0.55].forEach(ox => {
-        const curb = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.32, segLen), snowMat);
-        curb.position.set(px + ox, ym + 0.12, zm);
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.28, segLen), darkStoneMat);
+        curb.position.set(px + ox, ym + 0.08, zm);
         curb.rotation.x = slopeAngle;
         this.staticGroup.add(curb);
 
@@ -528,7 +532,7 @@ export class WinterLand {
       }
     }
 
-    // Massive snowy mountain dome covering the grand cavern & mine hills
+    // Snowy mound resting right on top of the cave entrance (the huge extra snow mountain was removed)
     const roofMound = new THREE.Mesh(
       new THREE.SphereGeometry(20, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
       snowMat
@@ -536,14 +540,6 @@ export class WinterLand {
     roofMound.scale.set(1.15, 0.72, 1.35);
     roofMound.position.set(cx, by + 6.5, cz - 2);
     this.staticGroup.add(roofMound);
-
-    const mineMountain = new THREE.Mesh(
-      new THREE.SphereGeometry(42, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
-      snowMat
-    );
-    mineMountain.scale.set(1.15, 0.55, 1.1);
-    mineMountain.position.set(cx, by + 3.5, cz - 52);
-    this.staticGroup.add(mineMountain);
 
     // Hanging icicles along the grand cave mouth
     for (let i = 0; i < 15; i++) {
