@@ -518,15 +518,27 @@ export class ChibiRig {
     this.time += delta;
     const t = this.time;
 
-    // Blinking
+    // Expressive natural blinking (with occasional cute double-blink & wink support!)
     this.blinkTimer -= delta;
     if (this.blinkTimer <= 0) {
-      this.blinkT = 0.14;
-      this.blinkTimer = 2.2 + Math.random() * 3;
+      this.blinkT = 0.22;
+      // 30% chance for a quick cute double-blink
+      if (!this.doubleBlink && Math.random() < 0.3) {
+        this.doubleBlink = true;
+        this.blinkTimer = 0.36;
+      } else {
+        this.doubleBlink = false;
+        this.blinkTimer = 2.0 + Math.random() * 2.6;
+      }
     }
     this.blinkT = Math.max(0, this.blinkT - delta);
-    const lid = this.blinkT > 0 ? 0.1 : 1;
-    this.eyes.forEach(e => { e.scale.y += (lid - e.scale.y) * 0.6; });
+    const blinkPhase = this.blinkT > 0 ? Math.sin((this.blinkT / 0.22) * Math.PI) : 0;
+    const baseLid = 1 - blinkPhase * 0.94;
+    this.eyes.forEach(e => {
+      const targetLid = (this.winkSide && e.userData.side === this.winkSide) ? 0.08 : baseLid;
+      e.scale.y += (targetLid - e.scale.y) * Math.min(1, delta * 26);
+    });
+    this.winkSide = 0; // pose can set this each frame
 
     let legSwing = 0;
     let armSwing = 0;
@@ -534,6 +546,11 @@ export class ChibiRig {
     let bob = 0;
     let lean = 0;
     let legTuck = 0;
+    let hipYaw = 0;
+    let hipRoll = 0;
+    let headTiltZ = Math.sin(t * 1.3) * 0.04;
+    let headTurnY = 0;
+    let headPitchX = 0;
 
     if (state.ridingCart) {
       // Extra cool roller-coaster minecart ride animation: arms cheering up, leaning into turns!
@@ -544,9 +561,9 @@ export class ChibiRig {
       legSwing = 0;
       bob = Math.sin(t * (14 + sp * 16)) * 0.025;
       lean = -0.1 - sp * 0.14;
-      this.hips.rotation.z = (state.cartBank || 0) * 1.15;
-      this.hips.rotation.y = (state.cartBank || 0) * 0.4;
-      this.head.rotation.z = -(state.cartBank || 0) * 0.55 + Math.sin(t * 7) * 0.05;
+      hipRoll = (state.cartBank || 0) * 1.15;
+      hipYaw = (state.cartBank || 0) * 0.4;
+      headTiltZ = -(state.cartBank || 0) * 0.55 + Math.sin(t * 7) * 0.05;
     } else if (state.swimming) {
       const s = t * 5;
       armSwing = Math.sin(s) * 0.9;
@@ -559,53 +576,80 @@ export class ChibiRig {
       lean = -0.08;
     } else if (state.moving) {
       if (this.sisterIdx === 1) {
-        // Stella: kleine, hüpfende Schritte (schnelle Frequenz, kurze Schritte, federnder Hopser)
-        this.walkPhase += delta * 16;
-        legSwing = Math.sin(this.walkPhase) * 0.48;
-        armSwing = -Math.sin(this.walkPhase) * 0.75;
-        armLift = 0.38;
-        bob = Math.abs(Math.sin(this.walkPhase)) * 0.18;
-        legTuck = Math.max(0, Math.sin(this.walkPhase)) * 0.22;
-        lean = 0.14;
+        // Stella: deutlich erkennbare, fröhliche kleine Hüpfschritte (Hoppel-Sprung bei jedem Schritt!)
+        this.walkPhase += delta * 17.5;
+        const hop = Math.abs(Math.sin(this.walkPhase));
+        legSwing = Math.sin(this.walkPhase) * 0.44;
+        armSwing = -Math.sin(this.walkPhase) * 0.85;
+        armLift = 0.52 + hop * 0.34;
+        bob = hop * 0.26;
+        legTuck = hop * 0.36;
+        lean = 0.16;
+        hipRoll = Math.sin(this.walkPhase) * 0.11;
+        headTiltZ = Math.sin(this.walkPhase) * 0.14;
       } else if (this.sisterIdx === 2) {
-        // Sol: leicht schweben (sanft gleitendes Schweben über dem Boden)
-        this.walkPhase += delta * 6.5;
-        legSwing = Math.sin(this.walkPhase) * 0.18;
-        armSwing = Math.sin(this.walkPhase * 1.5) * 0.22;
-        armLift = 0.65 + Math.sin(this.walkPhase) * 0.12;
-        bob = 0.22 + Math.sin(this.walkPhase * 2) * 0.06;
-        lean = 0.18;
+        // Sol: deutliches, magisches Schweben in Flug-Haltung über dem Boden!
+        this.walkPhase += delta * 5.8;
+        legSwing = Math.sin(this.walkPhase) * 0.12;
+        legTuck = -0.28 + Math.sin(this.walkPhase) * 0.06; // Beine anmutig nach hinten schwebend
+        armSwing = Math.sin(this.walkPhase * 1.4) * 0.18;
+        armLift = 0.95 + Math.sin(this.walkPhase * 1.6) * 0.18;
+        bob = 0.36 + Math.sin(this.walkPhase * 2) * 0.08;
+        lean = 0.30;
+        hipRoll = Math.sin(this.walkPhase) * 0.07;
+        headPitchX = -0.18; // Kopf schaut geradeaus nach vorn trotz Flugneigung
       } else if (this.sisterIdx === 3) {
-        // Planeta: eleganter, aber zügiger Schritt (stolzer Vorwärtsschritt, feine Armhaltung)
-        this.walkPhase += delta * 13;
-        legSwing = Math.sin(this.walkPhase) * 0.78;
-        armSwing = -Math.sin(this.walkPhase) * 0.42;
-        armLift = 0.18;
-        bob = Math.abs(Math.sin(this.walkPhase)) * 0.038;
-        lean = 0.05;
+        // Planeta: eleganter, stolzer, zügiger Schreitschritt (weite Schritte, aufrechte royale Haltung)
+        this.walkPhase += delta * 14.0;
+        legSwing = Math.sin(this.walkPhase) * 0.88;
+        armSwing = -Math.sin(this.walkPhase) * 0.35;
+        armLift = 0.14;
+        bob = Math.abs(Math.sin(this.walkPhase)) * 0.032;
+        lean = 0.04;
+        hipYaw = Math.sin(this.walkPhase) * 0.10;
+        headTiltZ = 0.02;
       } else {
-        // Luna: gyaru Laufstil (verspielter Hüftschwung, selbstbewusste Gestik, leichtes Kopfwackeln)
+        // Luna: markanter Gyaru-Laufstil (betonter Hüftschwung, keckes Kopfneigen, lässige Arme!)
         this.walkPhase += delta * 10.5;
-        legSwing = Math.sin(this.walkPhase) * 0.65;
-        armSwing = -Math.sin(this.walkPhase) * 0.75;
-        armLift = 0.26 + Math.sin(this.walkPhase * 0.5) * 0.08;
-        bob = Math.abs(Math.sin(this.walkPhase)) * 0.07;
-        lean = 0.08;
-        this.hips.rotation.y = Math.sin(this.walkPhase) * 0.22;
-        this.hips.rotation.z = Math.sin(this.walkPhase) * 0.08;
-        this.head.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.12;
+        legSwing = Math.sin(this.walkPhase) * 0.68;
+        armSwing = -Math.sin(this.walkPhase) * 0.82;
+        armLift = 0.42 + Math.sin(this.walkPhase * 0.5) * 0.14;
+        bob = Math.abs(Math.sin(this.walkPhase)) * 0.085;
+        lean = 0.07;
+        hipYaw = Math.sin(this.walkPhase) * 0.32;
+        hipRoll = Math.sin(this.walkPhase) * 0.14;
+        headTiltZ = Math.sin(this.walkPhase * 0.5) * 0.19;
+        headTurnY = Math.sin(this.walkPhase * 0.5) * 0.12;
       }
     } else {
+      // Lebendige, charakter-typische Idle-Animationen im Stand (Umschauen, Wiegen, Schweben, Wippen)
+      const look = Math.sin(t * 0.65) * 0.24 * Math.max(0, Math.sin(t * 0.35));
+      headTurnY = look;
       if (this.sisterIdx === 2) {
-        // Sol schwebt auch im Stehen sanft
-        bob = 0.16 + Math.sin(t * 2.8) * 0.04;
-        armSwing = Math.sin(t * 1.8) * 0.05;
-        armLift = 0.45 + Math.sin(t * 2) * 0.08;
+        // Sol schwebt auch im Stehen deutlich und sanft
+        bob = 0.26 + Math.sin(t * 2.8) * 0.06;
+        armSwing = Math.sin(t * 1.8) * 0.08;
+        armLift = 0.62 + Math.sin(t * 2.2) * 0.12;
+        legTuck = -0.12;
+        headTiltZ = Math.sin(t * 1.4) * 0.06;
+      } else if (this.sisterIdx === 1) {
+        // Stella wippt fröhlich im Stand
+        bob = Math.abs(Math.sin(t * 3.4)) * 0.035;
+        armSwing = Math.sin(t * 3.4) * 0.12;
+        armLift = 0.24 + Math.abs(Math.sin(t * 3.4)) * 0.08;
+        headTiltZ = Math.sin(t * 1.8) * 0.09;
+      } else if (this.sisterIdx === 3) {
+        // Planeta: ruhige, elegante Haltung mit sanftem Atem
+        bob = Math.sin(t * 2.0) * 0.014;
+        armLift = 0.14;
+        headTiltZ = Math.sin(t * 1.1) * 0.035;
       } else {
-        armSwing = Math.sin(t * 1.8) * 0.05;
-        bob = Math.sin(t * 2.2) * 0.012;
-        this.hips.rotation.y = 0;
-        this.hips.rotation.z = 0;
+        // Luna: entspannte, leicht wiegende Gyaru-Standpose
+        bob = Math.sin(t * 2.3) * 0.018;
+        armSwing = Math.sin(t * 1.8) * 0.07;
+        armLift = 0.22 + Math.sin(t * 1.6) * 0.05;
+        hipRoll = 0.05 + Math.sin(t * 1.4) * 0.04;
+        headTiltZ = 0.07 + Math.sin(t * 1.5) * 0.06;
       }
       this.walkPhase = 0;
     }
@@ -618,6 +662,11 @@ export class ChibiRig {
       legTuck = 0;
       lean = 0;
       bob = 0;
+      hipYaw = 0;
+      hipRoll = 0;
+      headTiltZ = 0;
+      headTurnY = 0;
+      headPitchX = 0;
     }
     this.downAmt += ((state.downed ? 1 : 0) - this.downAmt) * Math.min(1, delta * 8);
     this.group.rotation.x = -1.45 * this.downAmt;
@@ -625,6 +674,8 @@ export class ChibiRig {
 
     this.hips.position.y = bob;
     this.hips.rotation.x += (lean - this.hips.rotation.x) * 0.2;
+    this.hips.rotation.y += (hipYaw - this.hips.rotation.y) * 0.22;
+    this.hips.rotation.z += (hipRoll - this.hips.rotation.z) * 0.22;
     this.legs[0].rotation.x = legSwing - legTuck;
     this.legs[1].rotation.x = -legSwing - legTuck * 0.6;
     this.arms.forEach((arm, i) => {
@@ -633,8 +684,10 @@ export class ChibiRig {
       const targetZ = arm.userData.side * armLift;
       arm.rotation.z += (targetZ - arm.rotation.z) * 0.25;
     });
-    this.torso.scale.y = 1 + Math.sin(t * 2.2) * 0.012;
-    this.head.rotation.z = Math.sin(t * 1.3) * 0.04;
+    this.torso.scale.y = 1 + Math.sin(t * 2.2) * 0.015;
+    this.head.rotation.x += (headPitchX - this.head.rotation.x) * 0.2;
+    this.head.rotation.y += (headTurnY - this.head.rotation.y) * 0.16;
+    this.head.rotation.z += (headTiltZ - this.head.rotation.z) * 0.2;
 
     // Hair trails behind strongly in the wind when riding the minecart or moving
     const cartWind = state.ridingCart ? 0.65 + Math.min(0.6, ((state.cartSpeed || 6.5) - 6.5) / 30) : 0;

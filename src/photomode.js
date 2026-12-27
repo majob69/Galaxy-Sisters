@@ -7,8 +7,10 @@ import * as THREE from 'three';
 import { sfx } from './game/shared.js';
 
 const POSES = [
-  ['none', '🫧', 'Normal'], ['wave', '👋', 'Winken'], ['shy', '🙈', 'Schüchtern'],
-  ['magic', '🪄', 'Zaubern'], ['dance', '💃', 'Tanzen'], ['jump', '🦘', 'Hüpfen']
+  ['none', '🫧', 'Normal'], ['wave', '👋', 'Winken'], ['wink', '😉', 'Zwinkern'],
+  ['heart', '💖', 'Herz'], ['shy', '🙈', 'Schüchtern'], ['gyaru', '✌️', 'Gyaru'],
+  ['magic', '🪄', 'Zaubern'], ['float', '🧚', 'Schweben'], ['dance', '💃', 'Tanzen'],
+  ['jump', '🦘', 'Hüpfen'], ['bow', '👑', 'Verbeugen'], ['cheer', '🌟', 'Jubeln']
 ];
 const SISTER_COLORS = [[0.8, 1.5, 2.4], [2.6, 2.1, 0.6], [2.6, 1.1, 0.25], [1.6, 0.8, 2.6]];
 const TIMES = [['🌅', 'Morgen', 0.04], ['☀️', 'Tag', 0.3], ['🌇', 'Abend', 0.55], ['🌙', 'Nacht', 0.75]];
@@ -107,10 +109,35 @@ export class PhotoMode {
     const t = this.t;
     if (this.pose === 'wave') {
       rig.arms[1].rotation.z = rig.arms[1].userData.side * (2.5 + Math.sin(t * 9) * 0.35);
-      rig.head.rotation.z = 0.12;
+      rig.head.rotation.z = 0.14;
+    } else if (this.pose === 'wink') {
+      rig.winkSide = 1;
+      rig.head.rotation.z = -0.18;
+      rig.head.rotation.y = 0.15;
+      rig.arms[1].rotation.z = rig.arms[1].userData.side * 2.15;
+      rig.arms[0].rotation.z = rig.arms[0].userData.side * 0.55;
+      rig.hips.rotation.z = 0.1;
+    } else if (this.pose === 'heart') {
+      rig.arms.forEach(a => { a.rotation.z = a.userData.side * 2.75; a.rotation.x = -0.25; });
+      rig.head.rotation.z = Math.sin(t * 3) * 0.1;
+      if (Math.floor(t * 1.4) !== this.lastFx) {
+        this.lastFx = Math.floor(t * 1.4);
+        const p = this.game.playerGroup.position;
+        this.game.fx.burst(p.clone().setY(p.y + 2.1), [new THREE.Color(2.6, 0.9, 1.8), new THREE.Color(2.6, 1.8, 2.2)], 14, { speed: 2.2, up: 1.5, size: 0.28 });
+      }
     } else if (this.pose === 'shy') {
       rig.arms.forEach(a => { a.rotation.x = -1.1; a.rotation.z = -a.userData.side * 0.35; });
       rig.head.rotation.x = 0.28;
+    } else if (this.pose === 'gyaru') {
+      rig.winkSide = -1;
+      rig.hips.rotation.z = -0.18;
+      rig.hips.rotation.y = 0.28;
+      rig.head.rotation.z = 0.22;
+      rig.arms[0].rotation.z = rig.arms[0].userData.side * 0.72;
+      rig.arms[1].rotation.z = rig.arms[1].userData.side * 2.05;
+      rig.arms[1].rotation.x = -0.45;
+      rig.legs[0].rotation.x = -0.25;
+      rig.legs[1].rotation.x = 0.18;
     } else if (this.pose === 'magic') {
       rig.arms.forEach(a => { a.rotation.z = a.userData.side * (2.4 + Math.sin(t * 6) * 0.1); });
       if (Math.floor(t * 1.2) !== this.lastFx) {
@@ -119,12 +146,34 @@ export class PhotoMode {
         const c = new THREE.Color(...SISTER_COLORS[this.game.activeSisterIdx]);
         this.game.fx.spiral(p.clone(), [c, new THREE.Color(2.2, 2.2, 2.4)], 24, 0.9, 2.4);
       }
+    } else if (this.pose === 'float') {
+      rig.group.position.y = 0.55 + Math.sin(t * 2.6) * 0.14;
+      rig.hips.rotation.x = 0.18;
+      rig.arms.forEach(a => { a.rotation.z = a.userData.side * (1.25 + Math.sin(t * 3) * 0.18); });
+      rig.legs[0].rotation.x = 0.32;
+      rig.legs[1].rotation.x = -0.15;
+      if (rig.skirtGroup) rig.skirtGroup.scale.set(1.14, 0.94, 1.14);
     } else if (this.pose === 'dance') {
       rig.group.rotation.y = t * 2.4;
       rig.arms.forEach((a, i) => { a.rotation.z = a.userData.side * (1.2 + Math.sin(t * 6 + i * Math.PI) * 1.1); });
+      if (rig.skirtGroup) rig.skirtGroup.scale.set(1.12, 0.95, 1.12);
     } else if (this.pose === 'jump') {
       rig.group.position.y = Math.abs(Math.sin(t * 4)) * 0.6;
       rig.arms.forEach(a => { a.rotation.z = a.userData.side * 2.2; });
+    } else if (this.pose === 'bow') {
+      rig.hips.rotation.x = 0.42;
+      rig.head.rotation.x = 0.25;
+      rig.arms.forEach(a => { a.rotation.z = a.userData.side * 0.88; a.rotation.x = 0.25; });
+      if (rig.skirtGroup) rig.skirtGroup.rotation.x = 0.18;
+    } else if (this.pose === 'cheer') {
+      rig.group.position.y = Math.abs(Math.sin(t * 7)) * 0.28;
+      rig.arms.forEach((a, i) => { a.rotation.z = a.userData.side * (2.3 + Math.sin(t * 12 + i) * 0.35); });
+      rig.head.rotation.z = Math.sin(t * 7) * 0.14;
+      if (Math.floor(t * 1.8) !== this.lastFx) {
+        this.lastFx = Math.floor(t * 1.8);
+        const p = this.game.playerGroup.position;
+        this.game.fx.burst(p.clone().setY(p.y + 1.8), [new THREE.Color(2.6, 2.2, 0.6), new THREE.Color(1.4, 2.2, 2.6)], 16, { speed: 3, up: 2, size: 0.28 });
+      }
     }
   }
 
