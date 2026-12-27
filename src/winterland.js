@@ -13,7 +13,7 @@ import { WORLD_SEED, mulberry32, sfx } from './game/shared.js';
 export const WINTER = { x: 0, z: -215, r: 88 };
 export const WINTER_LAKE = { x: -24, z: -200, r: 23 };
 export const WINTER_CAVE = { x: 34, z: -234 };
-export const WINTER_PASS = { x: -24, zStart: -78, zEnd: -132, halfW: 7.5 };
+export const WINTER_PASS = { x: -24, zStart: -72, zEnd: -132, halfW: 6.8 };
 
 const FLOOR_Y = 6.0;
 const LAKE_Y = 5.45;
@@ -257,12 +257,47 @@ export class WinterLand {
 
     const startY = g.heightfield.height(px, zStart);
     const endY = winterHeight(px, zEnd);
-    // Much flatter, graceful low arch so you walk smoothly and spot the bridge from far away
-    const archRise = 2.2;
+    // Much flatter, graceful low arch so you walk smoothly from both sides without falling through
+    const archRise = 1.8;
+    const len = zStart - zEnd;
     const dz = (zEnd - zStart) / steps;
     const w = halfW * 1.65;
 
     const yAt = (u) => startY + (endY - startY) * u + Math.sin(u * Math.PI) * archRise;
+
+    // Register ONE continuous arched 'bridge' platform + footprint (same rock-solid physics as the other bridges!)
+    // Extended by 2m on both ends so stepping on/off from either side is completely seamless
+    const ext = 2.0;
+    const bridgeDef = {
+      type: 'bridge',
+      kind: 'stone',
+      ax: px,
+      az: zStart + ext,
+      bx: px,
+      bz: zEnd - ext,
+      dirX: 0,
+      dirZ: -1,
+      len: len + ext * 2,
+      y0: startY,
+      y1: endY,
+      arch: archRise,
+      halfWidth: w / 2,
+      railLimit: w / 2 - 1.05
+    };
+    g.platforms.push(bridgeDef);
+    if (g.bridgeFootprints) g.bridgeFootprints.push(bridgeDef);
+
+    // Smooth entry/exit ground ramps at both bridge ends so you never snag a lip
+    [
+      { z: zStart + 1.1, y: startY, rot: 0.14 },
+      { z: zEnd - 1.1, y: endY, rot: -0.14 }
+    ].forEach(ramp => {
+      const rMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.6, 0.9, 2.8), stoneMat);
+      rMesh.position.set(px, ramp.y - 0.48, ramp.z);
+      rMesh.rotation.x = ramp.rot;
+      rMesh.receiveShadow = true;
+      this.staticGroup.add(rMesh);
+    });
 
     for (let i = 0; i < steps; i++) {
       const u0 = i / steps;
@@ -315,17 +350,7 @@ export class WinterLand {
         this.staticGroup.add(rune);
       }
 
-      // 5. Walkable platform box
-      g.platforms.push({
-        type: 'box',
-        minX: px - w / 2,
-        maxX: px + w / 2,
-        minZ: Math.min(zStart + dz * i, zStart + dz * (i + 1)) - 0.3,
-        maxZ: Math.max(zStart + dz * i, zStart + dz * (i + 1)) + 0.3,
-        topY: ym
-      });
-
-      // 6. Carved bridge posts + glowing lanterns every 3 segments
+      // 5. Carved bridge posts + glowing lanterns every 3 segments
       if (i % 3 === 0 || i === steps - 1) {
         [-w / 2 + 0.55, w / 2 - 0.55].forEach(ox => {
           const post = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.2, 0.38), darkStoneMat);

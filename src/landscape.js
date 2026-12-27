@@ -262,11 +262,12 @@ export function baseHeight(x, z) {
       mountains = Math.max(mountains, ridgeN + t * 3);
     }
 
-    // Push mountains back around the snow-biome bridge (x = -24, z < -38) so the bridge stands out clearly from afar
-    if (z < -38) {
+    // Push mountains completely aside around the snow-biome bridge corridor (x = -24, z < -30)
+    // so you have a flat, wide approach from the starting valley and clear sight of the bridge from afar
+    if (z < -30) {
       const passX = Math.abs(x - (-24));
-      const passOpen = (1 - smoothstep(14, 34, passX)) * smoothstep(-38, -56, z);
-      mountains *= (1 - passOpen * 0.88);
+      const passOpen = (1 - smoothstep(14, 38, passX)) * smoothstep(-30, -52, z);
+      mountains *= (1 - passOpen);
     }
   }
 
