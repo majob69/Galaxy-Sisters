@@ -1,12 +1,14 @@
 // ==========================================
 // WINTERLAND: a vast, open snow-covered region behind the northern mountains,
-// reachable on foot over a snowy mountain pass. Decorated with snow-covered firs,
-// glowing ice crystals, a large frozen lake and a big walkable ice cave.
+// reachable on foot over a snowy mountain pass. Features snow-covered firs,
+// glowing ice crystals, a large frozen lake, and a huge cavern with abandoned
+// mine shafts, a pickaxe chest, minable iron/copper/gold ores, and a full
+// connected rail network with an accelerating minecart.
 // ==========================================
 import * as THREE from 'three';
 import { simplex2, smoothstep } from './landscape.js';
 import { bakeStaticGroup } from './bake.js';
-import { WORLD_SEED, mulberry32 } from './game/shared.js';
+import { WORLD_SEED, mulberry32, sfx } from './game/shared.js';
 
 export const WINTER = { x: 0, z: -215, r: 88 };
 export const WINTER_LAKE = { x: -24, z: -200, r: 23 };
@@ -17,9 +19,22 @@ const FLOOR_Y = 6.0;
 const LAKE_Y = 5.45;
 const FLAKES = 1200;
 const BOX = 28;
+const ORE_RESPAWN = 45;
+
+const ORE_DEFS = {
+  iron: { id: 'iron', name: 'Eisen', icon: '⚙️', color: 0xcbd5e1, emissive: 0x334155, xp: 12 },
+  copper: { id: 'copper', name: 'Kupfer', icon: '🟠', color: 0xe67e45, emissive: 0x6b2d0c, xp: 10 },
+  gold: { id: 'gold', name: 'Gold', icon: '✨', color: 0xffd700, emissive: 0x996500, xp: 20 }
+};
+
+export function inMineArea(x, z) {
+  const cx = WINTER_CAVE.x;
+  const cz = WINTER_CAVE.z;
+  return x >= cx - 42 && x <= cx + 42 && z >= cz - 82 && z <= cz + 18;
+}
 
 export function inWinterArea(x, z) {
-  return z < -122 && Math.abs(x) < 130;
+  return (z < -122 && Math.abs(x) < 130) || inMineArea(x, z);
 }
 
 export function inWinterPass(x, z) {
@@ -27,6 +42,9 @@ export function inWinterPass(x, z) {
 }
 
 export function winterHeight(x, z) {
+  // Keep the entire big cave and all connected mine shafts completely flat at FLOOR_Y
+  if (inMineArea(x, z)) return FLOOR_Y;
+
   const lx = x - WINTER.x;
   const lz = z - WINTER.z;
   const r = Math.hypot(lx, lz);
@@ -43,10 +61,10 @@ export function winterHeight(x, z) {
     h += (LAKE_Y - h) * k;
   }
 
-  // Flatten the floor in and right in front of the big cave
-  const dc = Math.hypot(x - WINTER_CAVE.x, z - (WINTER_CAVE.z + 4));
-  if (dc < 22) {
-    const k = 1 - smoothstep(12, 22, dc);
+  // Smooth transition right in front of the big cave entrance
+  const dc = Math.hypot(x - WINTER_CAVE.x, z - (WINTER_CAVE.z + 18));
+  if (dc < 24) {
+    const k = 1 - smoothstep(12, 24, dc);
     h += (FLOOR_Y - h) * k;
   }
 
@@ -57,9 +75,10 @@ export function winterHeight(x, z) {
     h += (FLOOR_Y - h) * k;
   }
 
-  // Distant snowy mountain rim around the open plain (with gap at the pass entrance)
+  // Distant snowy mountain rim around the open plain (with gap at pass and cave entrance)
   const nearPass = Math.abs(x - WINTER_PASS.x) < 14 && z > WINTER.z + 55;
-  if (!nearPass) {
+  const nearCave = x > WINTER_CAVE.x - 20 && x < WINTER_CAVE.x + 20 && z < WINTER_CAVE.z + 24;
+  if (!nearPass && !nearCave) {
     h += smoothstep(WINTER.r - 10, WINTER.r + 14, r) * 24;
   }
   return h;
@@ -101,7 +120,6 @@ function createFrozenLakeTexture() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle ice cracks and frozen sheen lines
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.lineWidth = 1.6;
   let s = 4219;
@@ -118,7 +136,6 @@ function createFrozenLakeTexture() {
     }
     ctx.stroke();
   }
-  // Glossy white snow drifts near the edge
   for (let i = 0; i < 90; i++) {
     const a = rnd() * Math.PI * 2;
     const rad = 185 + rnd() * 60;
@@ -134,12 +151,12 @@ function createFrozenLakeTexture() {
 
 function signTexture(text) {
   const c = document.createElement('canvas');
-  c.width = 320;
+  c.width = 340;
   c.height = 72;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = 'rgba(30, 55, 95, 0.9)';
+  ctx.fillStyle = 'rgba(30, 55, 95, 0.92)';
   ctx.beginPath();
-  ctx.roundRect(4, 6, 312, 60, 16);
+  ctx.roundRect(4, 6, 332, 60, 16);
   ctx.fill();
   ctx.strokeStyle = '#aee8ff';
   ctx.lineWidth = 3;
@@ -148,7 +165,7 @@ function signTexture(text) {
   ctx.font = '800 24px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 160, 36);
+  ctx.fillText(text, 170, 36);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -159,10 +176,21 @@ export class WinterLand {
     this.game = game;
     this.rng = mulberry32(WORLD_SEED ^ 0x7719);
     this.staticGroup = new THREE.Group();
+    this.ores = [];
+    this.chestOpened = false;
+    this.ridingCart = false;
+    this.cartT = 0;
+    this.cartSpeed = 6.5;
+    this.cartRideTime = 0;
+    this.railTickAcc = 0;
+
     this.buildGround();
     this.buildMountainPass();
     this.buildFrozenLake();
-    this.buildIceCave();
+    this.buildBigCaveAndMineShafts();
+    this.buildPickaxeChest();
+    this.buildRailsAndMinecart();
+    this.buildOreNodes();
     this.buildSnowFirs();
     this.buildIceCrystals();
     this.buildSnowfall();
@@ -171,7 +199,7 @@ export class WinterLand {
 
   // ---------- 1. Vast open snow terrain ----------
   buildGround() {
-    const size = 230;
+    const size = 250;
     const segs = 110;
     const geo = new THREE.PlaneGeometry(size, size, segs, segs);
     geo.rotateX(-Math.PI / 2);
@@ -182,7 +210,6 @@ export class WinterLand {
       const wz = pos.getZ(i) + WINTER.z;
       const wy = winterHeight(wx, wz);
       pos.setY(i, wy);
-      // Slight bluish tint on higher mountain slopes, pure crisp white on plains
       const slopeTint = Math.min(1, Math.max(0, (wy - 9) / 18));
       colors[i * 3] = 0.97 - slopeTint * 0.14;
       colors[i * 3 + 1] = 0.98 - slopeTint * 0.08;
@@ -231,7 +258,6 @@ export class WinterLand {
       const segLen = Math.abs(dz) + 0.6;
       const w = halfW * 1.75;
 
-      // Thick snowy stone slab forming a smooth walkable bridge-pass over the northern ridge
       const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, segLen), snowMat);
       slab.position.set(px, ym - 1.2, zm);
       const slopeAngle = Math.atan2(yAt(u1) - yAt(u0), Math.abs(dz));
@@ -240,7 +266,6 @@ export class WinterLand {
       slab.castShadow = true;
       this.staticGroup.add(slab);
 
-      // Register walkable platform box so player walks smoothly over the pass
       g.platforms.push({
         type: 'box',
         minX: px - w / 2,
@@ -250,7 +275,6 @@ export class WinterLand {
         topY: ym
       });
 
-      // Lantern posts every 4 segments so the mountain pass is easy to spot from the valley
       if (i % 4 === 0 || i === steps - 1) {
         [-w / 2 + 0.6, w / 2 - 0.6].forEach(ox => {
           const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.4, 6), railMat);
@@ -263,7 +287,6 @@ export class WinterLand {
       }
     }
 
-    // Signpost at the valley entrance of the mountain pass
     const sign = new THREE.Sprite(new THREE.SpriteMaterial({
       map: signTexture('❄️ Schneeland (über den Berg)'),
       transparent: true,
@@ -292,7 +315,6 @@ export class WinterLand {
     ice.receiveShadow = true;
     g.scene.add(ice);
 
-    // Subtle snow-covered boulders around part of the frozen lake shore
     const rockMat = new THREE.MeshLambertMaterial({ color: 0xb0c4d8, flatShading: true });
     const capMat = new THREE.MeshLambertMaterial({ color: 0xf6fbff, flatShading: true });
     for (let i = 0; i < 16; i++) {
@@ -315,15 +337,20 @@ export class WinterLand {
     }
   }
 
-  // ---------- 4. Big walkable ice & rock cave ----------
-  buildIceCave() {
+  // ---------- 4. Bigger cavern + extensive abandoned mine shafts ----------
+  buildBigCaveAndMineShafts() {
     const g = this.game;
     const { x: cx, z: cz } = WINTER_CAVE;
     const by = FLOOR_Y;
 
-    const rockMat = new THREE.MeshLambertMaterial({ color: 0x6f849c, flatShading: true });
-    const darkRockMat = new THREE.MeshLambertMaterial({ color: 0x4b5e75, flatShading: true });
+    const rockMat = new THREE.MeshLambertMaterial({ color: 0x62758c, flatShading: true });
+    const darkRockMat = new THREE.MeshLambertMaterial({ color: 0x3f4e63, flatShading: true });
     const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f9ff, flatShading: true });
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x566475 });
+    const timberMat = new THREE.MeshLambertMaterial({ color: 0x6d472a, flatShading: true });
+    const crateMat = new THREE.MeshLambertMaterial({ color: 0x8a5d36, flatShading: true });
+    const lanternMat = new THREE.MeshLambertMaterial({ color: 0xffe49e, emissive: 0xffa62b, emissiveIntensity: 1.1 });
+    lanternMat.userData.lantern = true;
     const icicleMat = new THREE.MeshPhongMaterial({
       color: 0xc2f0ff,
       emissive: 0x2a78a8,
@@ -334,107 +361,565 @@ export class WinterLand {
       flatShading: true
     });
 
-    const caveW = 14;
-    const caveD = 20;
-    const caveH = 8.5;
+    // 4.1 Grand Entrance Cavern (22m wide x 26m deep x 11m tall)
+    const caveW = 22;
+    const caveD = 26;
+    const caveH = 11.0;
 
-    // Arched cave ribs forming a grand deep tunnel (open to +Z south)
-    const archCount = 9;
+    const archCount = 10;
     for (let i = 0; i < archCount; i++) {
-      const zOff = (caveD / 2) - i * (caveD / (archCount - 1)); // +10 (entrance) to -10 (back)
-      const shrink = 1 - (i / archCount) * 0.14;
-      const archR = (caveW / 2) * shrink;
-      const segments = 11;
+      const zOff = (caveD / 2) - i * (caveD / (archCount - 1)); // +13 (entrance) .. -13 (back)
+      const archR = caveW / 2;
+      const segments = 13;
       for (let s = 0; s <= segments; s++) {
-        const ang = (s / segments) * Math.PI; // 0 (right) .. PI (left)
+        const ang = (s / segments) * Math.PI;
         const bx = Math.cos(ang) * archR;
-        const byOff = Math.sin(ang) * (caveH * shrink);
+        const byOff = Math.sin(ang) * caveH;
+        // Keep opening on east side for returning shaft 6 (around zOff -10..0, right side s <= 2)
+        if (s <= 2 && zOff < 1 && zOff > -12) continue;
         const block = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(2.5 + (i === 0 ? 0.4 : 0), 0),
+          new THREE.DodecahedronGeometry(3.0 + (i === 0 ? 0.5 : 0), 0),
           s > 2 && s < segments - 2 ? rockMat : darkRockMat
         );
         block.position.set(cx + bx, by + byOff, cz + zOff);
         block.scale.set(1.1, 0.95, 1.35);
         block.rotation.set(this.rng(), this.rng(), this.rng());
-        block.castShadow = true;
-        block.receiveShadow = true;
         this.staticGroup.add(block);
       }
     }
 
-    // Thick snowy mountain mound resting on top of the cave
+    // Massive snowy mountain dome covering the grand cavern & mine hills
     const roofMound = new THREE.Mesh(
-      new THREE.SphereGeometry(13.5, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.SphereGeometry(20, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
       snowMat
     );
-    roofMound.scale.set(1.05, 0.65, 1.25);
-    roofMound.position.set(cx, by + 4.8, cz - 1.5);
-    roofMound.receiveShadow = true;
+    roofMound.scale.set(1.15, 0.72, 1.35);
+    roofMound.position.set(cx, by + 6.5, cz - 2);
     this.staticGroup.add(roofMound);
 
-    // Solid back wall closing the far end of the cave (-Z)
-    for (let j = -2; j <= 2; j++) {
-      for (let k = 0; k < 3; k++) {
-        const wallRock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), darkRockMat);
-        wallRock.position.set(cx + j * 2.4, by + 1.4 + k * 2.5, cz - caveD / 2 - 0.8);
-        wallRock.rotation.set(this.rng(), this.rng(), this.rng());
-        this.staticGroup.add(wallRock);
-      }
-    }
-
-    // Smooth icy floor inside the cave
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(caveW + 2, caveD + 2),
-      new THREE.MeshLambertMaterial({ color: 0xcbe8f8 })
+    const mineMountain = new THREE.Mesh(
+      new THREE.SphereGeometry(42, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      snowMat
     );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(cx, by + 0.05, cz);
-    floor.receiveShadow = true;
-    this.staticGroup.add(floor);
+    mineMountain.scale.set(1.15, 0.55, 1.1);
+    mineMountain.position.set(cx, by + 3.5, cz - 52);
+    this.staticGroup.add(mineMountain);
 
-    // Hanging icicles along the cave entrance arch
-    for (let i = 0; i < 11; i++) {
-      const ang = 0.25 + (i / 10) * (Math.PI - 0.5);
-      const ix = cx + Math.cos(ang) * (caveW / 2 - 1.0);
-      const iy = by + Math.sin(ang) * (caveH - 1.2);
-      const len = 1.1 + this.rng() * 1.4;
-      const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.22, len, 5), icicleMat);
+    // Hanging icicles along the grand cave mouth
+    for (let i = 0; i < 15; i++) {
+      const ang = 0.2 + (i / 14) * (Math.PI - 0.4);
+      const ix = cx + Math.cos(ang) * (caveW / 2 - 1.2);
+      const iy = by + Math.sin(ang) * (caveH - 1.4);
+      const len = 1.3 + this.rng() * 1.8;
+      const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.25, len, 5), icicleMat);
       icicle.rotation.x = Math.PI;
-      icicle.position.set(ix, iy - len / 2, cz + caveD / 2 + 0.8);
+      icicle.position.set(ix, iy - len / 2, cz + caveD / 2 + 1.0);
       this.staticGroup.add(icicle);
     }
 
-    // Glowing ice crystals lining the inside of the cave
+    // Grand cavern floor
+    const cavernFloor = new THREE.Mesh(new THREE.PlaneGeometry(caveW + 4, caveD + 4), floorMat);
+    cavernFloor.rotation.x = -Math.PI / 2;
+    cavernFloor.position.set(cx, by + 0.04, cz);
+    cavernFloor.receiveShadow = true;
+    this.staticGroup.add(cavernFloor);
+
+    // Entrance signpost
+    const caveSign = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: signTexture('⛏️ Verlassene Eismine'),
+      transparent: true,
+      depthWrite: false
+    }));
+    caveSign.scale.set(4.8, 1.1, 1);
+    caveSign.position.set(cx, by + 9.2, cz + caveD / 2 + 1.5);
+    g.scene.add(caveSign);
+
+    // Blue crystal glow inside the entrance cavern
+    const cavernLight = new THREE.PointLight(0x88e0ff, 2.2, 34);
+    cavernLight.position.set(cx, by + 6.5, cz);
+    g.scene.add(cavernLight);
+
+    // 4.2 Six interconnected abandoned mine shafts (timbered tunnels with lanterns & crates)
+    const shafts = [
+      // Main North Shaft from cavern to North Junction
+      { ax: cx, az: cz - 10, bx: cx, bz: cz - 42, w: 8.0, h: 6.2 },
+      // West Shaft (Copper gallery)
+      { ax: cx, az: cz - 42, bx: cx - 30, bz: cz - 42, w: 7.5, h: 5.8 },
+      // Deep Northwest Shaft (Iron gallery)
+      { ax: cx - 30, az: cz - 42, bx: cx - 30, bz: cz - 72, w: 7.5, h: 5.8 },
+      // Deep North Gold Shaft (Gold gallery)
+      { ax: cx - 30, az: cz - 72, bx: cx + 30, bz: cz - 72, w: 7.8, h: 6.0 },
+      // East Shaft (Crystal & Gold return gallery)
+      { ax: cx + 30, az: cz - 72, bx: cx + 30, bz: cz - 36, w: 7.5, h: 5.8 },
+      // Southeast Return Shaft back into the grand cavern
+      { ax: cx + 30, az: cz - 36, bx: cx + 10, bz: cz - 6, w: 7.6, h: 5.8 },
+      // Extra abandoned cross-tunnel connecting North Junction to East Shaft
+      { ax: cx, az: cz - 42, bx: cx + 30, bz: cz - 42, w: 6.8, h: 5.4 }
+    ];
+
+    const addTimberFrame = (x, z, rotY, w, h, withLantern) => {
+      const grp = new THREE.Group();
+      grp.position.set(x, by, z);
+      grp.rotation.y = rotY;
+      const hw = w / 2 - 0.35;
+      // Left & right wooden posts
+      [-hw, hw].forEach(px => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, h, 0.42), timberMat);
+        post.position.set(px, h / 2, 0);
+        grp.add(post);
+      });
+      // Top crossbeam
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.45, 0.48), timberMat);
+      beam.position.set(0, h - 0.22, 0);
+      grp.add(beam);
+      // Diagonal corner braces
+      [-1, 1].forEach(side => {
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.6, 0.28), timberMat);
+        brace.position.set(side * (hw - 0.55), h - 0.85, 0);
+        brace.rotation.z = side * 0.78;
+        grp.add(brace);
+      });
+      if (withLantern) {
+        const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), lanternMat);
+        lamp.position.set(hw - 0.35, h - 1.1, 0.35);
+        grp.add(lamp);
+      }
+      this.staticGroup.add(grp);
+    };
+
+    shafts.forEach((sh, sIdx) => {
+      const dx = sh.bx - sh.ax;
+      const dz = sh.bz - sh.az;
+      const len = Math.hypot(dx, dz);
+      const mx = (sh.ax + sh.bx) * 0.5;
+      const mz = (sh.az + sh.bz) * 0.5;
+      const rotY = Math.atan2(dx, dz);
+
+      // Floor strip
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(sh.w + 2, len + 6), floorMat);
+      fl.rotation.x = -Math.PI / 2;
+      fl.rotation.z = -rotY;
+      fl.position.set(mx, by + 0.04, mz);
+      fl.receiveShadow = true;
+      this.staticGroup.add(fl);
+
+      // Rock ceiling slab
+      const ceil = new THREE.Mesh(new THREE.BoxGeometry(sh.w + 3.4, 2.2, len + 7), darkRockMat);
+      ceil.position.set(mx, by + sh.h + 1.0, mz);
+      ceil.rotation.y = rotY;
+      this.staticGroup.add(ceil);
+
+      // Timber support frames along the shaft + side rock walls (skip ends so junctions stay wide open)
+      const count = Math.max(2, Math.floor(len / 6.0));
+      for (let i = 1; i < count; i++) {
+        const u = i / count;
+        const fx = sh.ax + dx * u;
+        const fz = sh.az + dz * u;
+        addTimberFrame(fx, fz, rotY, sh.w, sh.h, i % 2 === 1);
+
+        // Rocky side walls along the shaft
+        const nx = Math.cos(rotY);
+        const nz = -Math.sin(rotY);
+        [-1, 1].forEach(side => {
+          const wx = fx + nx * side * (sh.w / 2 + 1.4);
+          const wz = fz + nz * side * (sh.w / 2 + 1.4);
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), darkRockMat);
+          rock.scale.set(0.85, 1.4, 1.35);
+          rock.position.set(wx, by + sh.h * 0.45, wz);
+          rock.rotation.y = rotY;
+          this.staticGroup.add(rock);
+        });
+
+        // Occasional abandoned crates/barrels tucked along the walls
+        if ((i + sIdx) % 3 === 0) {
+          const side = i % 2 === 0 ? 1 : -1;
+          const cxCrate = fx + nx * side * (sh.w / 2 - 0.85);
+          const czCrate = fz + nz * side * (sh.w / 2 - 0.85);
+          const crate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), crateMat);
+          crate.position.set(cxCrate, by + 0.48, czCrate);
+          crate.rotation.y = rotY + 0.25;
+          this.staticGroup.add(crate);
+        }
+      }
+    });
+
+    // Warm mine junction lights so all tunnels are atmospheric & readable
     [
-      { x: cx - 4.2, z: cz + 4.5, s: 1.3 },
-      { x: cx + 4.3, z: cz + 3.0, s: 1.4 },
-      { x: cx - 4.0, z: cz - 2.5, s: 1.6 },
-      { x: cx + 3.8, z: cz - 4.0, s: 1.5 },
-      { x: cx, z: cz - 7.5, s: 2.1 }
-    ].forEach(c => this.addCrystalCluster(c.x, by, c.z, c.s));
+      [cx, cz - 42, 0xffc66d],
+      [cx - 30, cz - 42, 0xffb35c],
+      [cx - 30, cz - 72, 0x8ce2ff],
+      [cx, cz - 72, 0xffd75e],
+      [cx + 30, cz - 72, 0xffd75e],
+      [cx + 30, cz - 38, 0x8ce2ff]
+    ].forEach(([lx, lz, col]) => {
+      const pt = new THREE.PointLight(col, 1.9, 30);
+      pt.position.set(lx, by + 4.4, lz);
+      g.scene.add(pt);
+    });
 
-    // Soft glowing blue light inside the cave
-    const caveLight = new THREE.PointLight(0x7fe0ff, 2.2, 26);
-    caveLight.position.set(cx, by + 4.2, cz - 2);
-    g.scene.add(caveLight);
-
-    // Colliders for left wall, right wall, and back wall (entrance at +Z remains wide open!)
+    // Outer perimeter rock colliders around the grand cavern left wall (right/north open to shafts, south open entrance)
     g.colliders.push(
-      { type: 'box', minX: cx - caveW / 2 - 2.2, maxX: cx - caveW / 2 + 1.2, minZ: cz - caveD / 2 - 2, maxZ: cz + caveD / 2 + 1, minY: by - 1, maxY: by + caveH },
-      { type: 'box', minX: cx + caveW / 2 - 1.2, maxX: cx + caveW / 2 + 2.2, minZ: cz - caveD / 2 - 2, maxZ: cz + caveD / 2 + 1, minY: by - 1, maxY: by + caveH },
-      { type: 'box', minX: cx - caveW / 2 - 2, maxX: cx + caveW / 2 + 2, minZ: cz - caveD / 2 - 3, maxZ: cz - caveD / 2 + 1.0, minY: by - 1, maxY: by + caveH }
+      { type: 'box', minX: cx - caveW / 2 - 2.5, maxX: cx - caveW / 2 + 1.0, minZ: cz - caveD / 2 - 2, maxZ: cz + caveD / 2 + 1, minY: by - 1, maxY: by + caveH }
     );
   }
 
-  // ---------- 5. Snow-covered fir trees (placed loosely so the plain stays wide & open) ----------
+  // ---------- 5. Pickaxe Chest at the cave entrance ----------
+  buildPickaxeChest() {
+    const g = this.game;
+    const x = WINTER_CAVE.x - 5.8;
+    const z = WINTER_CAVE.z + 10.2;
+    const y = FLOOR_Y;
+    this.chestPos = new THREE.Vector3(x, y, z);
+
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+    grp.rotation.y = 0.45;
+
+    const wood = new THREE.MeshLambertMaterial({ color: 0x8c552b, flatShading: true });
+    const gold = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x6b4c00, emissiveIntensity: 0.45 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 1.0), wood);
+    base.position.y = 0.42;
+    base.castShadow = true;
+    grp.add(base);
+
+    const band = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 1.06), gold);
+    band.position.y = 0.78;
+    grp.add(band);
+
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.14), gold);
+    lock.position.set(0, 0.72, 0.52);
+    grp.add(lock);
+
+    // Hinged lid
+    this.chestLid = new THREE.Group();
+    this.chestLid.position.set(0, 0.85, -0.5);
+    const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.34, 1.04), wood);
+    lidMesh.position.set(0, 0.16, 0.5);
+    this.chestLid.add(lidMesh);
+    grp.add(this.chestLid);
+
+    // Floating label above chest
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: signTexture('🧰 Kiste: Spitzhacke'),
+      transparent: true,
+      depthWrite: false
+    }));
+    label.scale.set(3.2, 0.72, 1);
+    label.position.set(0, 2.05, 0);
+    grp.add(label);
+
+    g.scene.add(grp);
+    this.chestGroup = grp;
+    if (g.inventory && g.inventory.count('pickaxe') > 0) {
+      this.chestOpened = true;
+      this.chestLid.rotation.x = -1.1;
+    }
+  }
+
+  openPickaxeChest() {
+    const g = this.game;
+    if (g.inventory.count('pickaxe') > 0) {
+      g.showToast('⛏️ Du hast die Spitzhacke bereits in deiner Tasche!', 2800);
+      return;
+    }
+    this.chestOpened = true;
+    this.chestLid.rotation.x = -1.15;
+    g.inventory.add('pickaxe', 1, true);
+    sfx.victory();
+    g.fx.burst(this.chestPos.clone().setY(FLOOR_Y + 1.2), [new THREE.Color(2.4, 2.0, 0.6), new THREE.Color(1.0, 2.2, 2.6)], 40, { speed: 4.5, up: 3.2, size: 0.38, gravity: 3 });
+    g.showToast('⛏️ Spitzhacke gefunden! Damit kannst du jetzt Eisen, Kupfer & Gold in den Minenschächten abbauen!', 5000);
+  }
+
+  // ---------- 6. Connected rail loop through all mine shafts + accelerating minecart ----------
+  buildRailsAndMinecart() {
+    const g = this.game;
+    const cx = WINTER_CAVE.x;
+    const cz = WINTER_CAVE.z;
+    const ry = FLOOR_Y + 0.08;
+
+    // Closed spline connecting entrance cavern + all 6 mine shafts
+    const pts = [
+      new THREE.Vector3(cx, ry, cz + 6),        // Station right inside cave entrance
+      new THREE.Vector3(cx, ry, cz - 14),       // Entering Main North Shaft
+      new THREE.Vector3(cx, ry, cz - 38),       // Approaching North Junction
+      new THREE.Vector3(cx - 6, ry, cz - 42),   // Turning into West Shaft
+      new THREE.Vector3(cx - 26, ry, cz - 42),  // West Shaft (Copper)
+      new THREE.Vector3(cx - 30, ry, cz - 48),  // Turning into Northwest Shaft
+      new THREE.Vector3(cx - 30, ry, cz - 68),  // Deep Northwest Shaft (Iron)
+      new THREE.Vector3(cx - 24, ry, cz - 72),  // Turning into Deep Gold Shaft
+      new THREE.Vector3(cx, ry, cz - 72),       // Center of Deep Gold Shaft
+      new THREE.Vector3(cx + 24, ry, cz - 72),  // East end of Gold Shaft
+      new THREE.Vector3(cx + 30, ry, cz - 66),  // Turning into East Shaft
+      new THREE.Vector3(cx + 30, ry, cz - 40),  // East Shaft
+      new THREE.Vector3(cx + 25, ry, cz - 28),  // Turning into Return Shaft
+      new THREE.Vector3(cx + 12, ry, cz - 8),   // Re-entering Grand Cavern
+      new THREE.Vector3(cx + 5, ry, cz + 4)     // Curving back to station
+    ];
+
+    this.railCurve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.35);
+    this.railLength = this.railCurve.getLength();
+
+    const tieMat = new THREE.MeshLambertMaterial({ color: 0x6b4528, flatShading: true });
+    const railMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1, emissive: 0x1e293b, emissiveIntensity: 0.3 });
+
+    const tieCount = Math.floor(this.railLength / 1.25);
+    const up = new THREE.Vector3(0, 1, 0);
+    const left = new THREE.Vector3();
+
+    for (let i = 0; i < tieCount; i++) {
+      const u = i / tieCount;
+      const p = this.railCurve.getPointAt(u);
+      const tan = this.railCurve.getTangentAt(u).normalize();
+      const yaw = Math.atan2(tan.x, tan.z);
+
+      // Wooden sleeper / tie
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 0.24), tieMat);
+      tie.position.set(p.x, ry, p.z);
+      tie.rotation.y = yaw;
+      this.staticGroup.add(tie);
+
+      // Left & right steel rail segments
+      left.crossVectors(up, tan).normalize();
+      const segLen = (this.railLength / tieCount) + 0.08;
+      [-0.56, 0.56].forEach(side => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, segLen), railMat);
+        rail.position.set(p.x + left.x * side, ry + 0.08, p.z + left.z * side);
+        rail.rotation.y = yaw;
+        this.staticGroup.add(rail);
+      });
+    }
+
+    // Build the Minecart mesh
+    const cart = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x475569, flatShading: true });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8, flatShading: true });
+    const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const headLampMat = new THREE.MeshBasicMaterial({ color: 0xfff3a3 });
+
+    // Cart tub (hollow walls + floor so sister visibly sits inside)
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.14, 1.75), bodyMat);
+    floor.position.y = 0.34;
+    cart.add(floor);
+    [-0.6, 0.6].forEach(sx => {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.72, 1.8), bodyMat);
+      side.position.set(sx, 0.72, 0);
+      cart.add(side);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 1.86), trimMat);
+      rim.position.set(sx, 1.08, 0);
+      cart.add(rim);
+    });
+    [-0.86, 0.86].forEach(sz => {
+      const end = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, 0.1), bodyMat);
+      end.position.set(0, 0.72, sz);
+      cart.add(end);
+    });
+    // 4 wheels
+    [[-0.58, -0.58], [0.58, -0.58], [-0.58, 0.58], [0.58, 0.58]].forEach(([wx, wz]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 10), wheelMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(wx, 0.22, wz);
+      cart.add(wheel);
+    });
+    // Front headlamp
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), headLampMat);
+    lamp.position.set(0, 0.85, 0.94);
+    cart.add(lamp);
+
+    this.cart = cart;
+    this.positionCartAt(0);
+    g.scene.add(cart);
+  }
+
+  positionCartAt(u) {
+    const t = ((u % 1) + 1) % 1;
+    const p = this.railCurve.getPointAt(t);
+    const tan = this.railCurve.getTangentAt(t).normalize();
+    this.cart.position.set(p.x, FLOOR_Y + 0.14, p.z);
+    this.cart.rotation.y = Math.atan2(tan.x, tan.z);
+    return { p, tan };
+  }
+
+  enterCart() {
+    const g = this.game;
+    this.ridingCart = true;
+    this.cartRideTime = 0;
+    this.cartSpeed = 6.5;
+    this.railTickAcc = 0;
+    if (g.moveVel) g.moveVel.set(0, 0, 0);
+    sfx.jump();
+    g.showToast('🚃 Minecart-Fahrt gestartet! Je länger du fährst, desto schneller wirst du! (F oder Space zum Aussteigen)', 4500);
+  }
+
+  exitCart() {
+    if (!this.ridingCart) return;
+    const g = this.game;
+    this.ridingCart = false;
+    this.cartRideTime = 0;
+    this.cartSpeed = 6.5;
+    // Place player safely right beside the minecart
+    const side = new THREE.Vector3(Math.cos(this.cart.rotation.y), 0, -Math.sin(this.cart.rotation.y));
+    const px = this.cart.position.x + side.x * 1.65;
+    const pz = this.cart.position.z + side.z * 1.65;
+    g.playerGroup.position.set(px, FLOOR_Y, pz);
+    g.playerVelY = 0;
+    g.isGrounded = true;
+    sfx.jump();
+    g.showToast('🚃 Aus dem Minecart ausgestiegen!', 2200);
+  }
+
+  // ---------- 7. Minable Iron, Copper & Gold ore veins ----------
+  buildOreNodes() {
+    const g = this.game;
+    const cx = WINTER_CAVE.x;
+    const cz = WINTER_CAVE.z;
+    const by = FLOOR_Y;
+
+    const specs = [
+      // Entrance cavern edges (Copper & Iron right away to discover!)
+      { x: cx - 7.8, z: cz + 4, type: 'copper' },
+      { x: cx - 8.2, z: cz - 3, type: 'iron' },
+      { x: cx + 7.5, z: cz + 5, type: 'copper' },
+      // Main North Shaft
+      { x: cx - 3.0, z: cz - 18, type: 'copper' },
+      { x: cx + 3.0, z: cz - 24, type: 'iron' },
+      { x: cx - 3.0, z: cz - 32, type: 'copper' },
+      { x: cx + 3.0, z: cz - 36, type: 'iron' },
+      // West Shaft (Copper gallery)
+      { x: cx - 10, z: cz - 39.2, type: 'copper' },
+      { x: cx - 17, z: cz - 44.8, type: 'copper' },
+      { x: cx - 24, z: cz - 39.2, type: 'iron' },
+      { x: cx - 28, z: cz - 44.8, type: 'copper' },
+      // Deep Northwest Shaft (Iron gallery)
+      { x: cx - 32.8, z: cz - 52, type: 'iron' },
+      { x: cx - 27.2, z: cz - 58, type: 'iron' },
+      { x: cx - 32.8, z: cz - 65, type: 'iron' },
+      { x: cx - 27.2, z: cz - 70, type: 'gold' },
+      // Deep North Gold Shaft (Rich Gold veins!)
+      { x: cx - 18, z: cz - 74.8, type: 'gold' },
+      { x: cx - 8, z: cz - 69.2, type: 'gold' },
+      { x: cx + 2, z: cz - 74.8, type: 'gold' },
+      { x: cx + 12, z: cz - 69.2, type: 'gold' },
+      { x: cx + 22, z: cz - 74.8, type: 'gold' },
+      // East Shaft (Gold & Iron)
+      { x: cx + 32.8, z: cz - 62, type: 'gold' },
+      { x: cx + 27.2, z: cz - 54, type: 'iron' },
+      { x: cx + 32.8, z: cz - 46, type: 'gold' },
+      // Cross tunnel
+      { x: cx + 10, z: cz - 39.5, type: 'iron' },
+      { x: cx + 20, z: cz - 44.5, type: 'copper' },
+      // Return Shaft
+      { x: cx + 24, z: cz - 26, type: 'iron' },
+      { x: cx + 18, z: cz - 18, type: 'copper' },
+      { x: cx + 12, z: cz - 12, type: 'gold' }
+    ];
+
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x475569, flatShading: true });
+
+    specs.forEach(sp => {
+      const def = ORE_DEFS[sp.type];
+      const oreMat = new THREE.MeshPhongMaterial({
+        color: def.color,
+        emissive: def.emissive,
+        emissiveIntensity: 0.6,
+        shininess: 100,
+        flatShading: true
+      });
+      const grp = new THREE.Group();
+      grp.position.set(sp.x, by, sp.z);
+
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), stoneMat);
+      rock.scale.set(1.1, 0.85, 1.0);
+      rock.position.y = 0.65;
+      grp.add(rock);
+
+      // 4 gleaming ore nuggets embedded in the boulder
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + this.rng() * 0.6;
+        const nugget = new THREE.Mesh(new THREE.OctahedronGeometry(0.32 + this.rng() * 0.14, 0), oreMat);
+        nugget.position.set(Math.cos(a) * 0.58, 0.55 + this.rng() * 0.55, Math.sin(a) * 0.58);
+        nugget.rotation.set(this.rng(), this.rng(), this.rng());
+        grp.add(nugget);
+      }
+
+      g.scene.add(grp);
+      this.ores.push({ x: sp.x, y: by, z: sp.z, type: sp.type, def, group: grp, minedAt: 0, alive: true });
+    });
+  }
+
+  mineOre(ore) {
+    const g = this.game;
+    if (!g.inventory || g.inventory.count('pickaxe') <= 0) {
+      g.showToast('⛏️ Du brauchst eine Spitzhacke! Öffne zuerst die Kiste am Eingang der Höhle.', 4000);
+      return;
+    }
+    ore.alive = false;
+    ore.minedAt = g.clock.elapsedTime;
+    ore.group.visible = false;
+
+    const amount = ore.type === 'gold' ? 1 : (Math.random() < 0.45 ? 2 : 1);
+    g.inventory.add(ore.def.id, amount, true);
+    if (g.progression) g.progression.addXp(ore.def.xp, `${ore.def.name} abgebaut`);
+    sfx.hit();
+    sfx.collect();
+    const pos = new THREE.Vector3(ore.x, ore.y + 0.9, ore.z);
+    const col = new THREE.Color(ore.def.color).multiplyScalar(1.6);
+    g.fx.burst(pos, [col, new THREE.Color(2.2, 2.2, 2.2)], 24, { speed: 4, up: 3, size: 0.32, gravity: 3.5 });
+    g.showFloatingText(`+${amount} ${ore.def.icon} ${ore.def.name}!`, pos, '#ffe066');
+  }
+
+  // ---------- Interact-key provider (chest, minecart, ores) ----------
+  getInteraction() {
+    const g = this.game;
+    if (g.isDowned) return null;
+
+    if (this.ridingCart) {
+      const kmh = Math.round(this.cartSpeed * 3.6);
+      return { dist: 0.1, label: `🚃 Aussteigen (${kmh} km/h)`, action: () => this.exitCart() };
+    }
+
+    const pp = g.playerGroup.position;
+    let best = null;
+    const consider = (dist, label, action) => {
+      if (!best || dist < best.dist) best = { dist, label, action };
+    };
+
+    // Pickaxe chest at cave entrance
+    if (this.chestPos) {
+      const dc = Math.hypot(pp.x - this.chestPos.x, pp.z - this.chestPos.z);
+      if (dc < 2.8) {
+        const hasPick = g.inventory && g.inventory.count('pickaxe') > 0;
+        consider(dc, hasPick ? '🧰 Minenkiste (leer)' : '🧰 Minenkiste öffnen (⛏️ Spitzhacke)', () => this.openPickaxeChest());
+      }
+    }
+
+    // Minecart
+    if (this.cart) {
+      const dm = Math.hypot(pp.x - this.cart.position.x, pp.z - this.cart.position.z);
+      if (dm < 3.0) {
+        consider(dm, '🚃 Ins Minecart einsteigen', () => this.enterCart());
+      }
+    }
+
+    // Minable ores (Eisen, Kupfer, Gold)
+    const hasPick = g.inventory && g.inventory.count('pickaxe') > 0;
+    for (let i = 0; i < this.ores.length; i++) {
+      const o = this.ores[i];
+      if (!o.alive) continue;
+      const d = Math.hypot(pp.x - o.x, pp.z - o.z);
+      if (d < 2.7) {
+        consider(d, hasPick ? `⛏️ ${o.def.icon} ${o.def.name} abbauen` : `🔒 ${o.def.name} (Spitzhacke benötigt)`, () => this.mineOre(o));
+      }
+    }
+    return best;
+  }
+
+  // ---------- 8. Snow-covered fir trees (placed loosely so the plain stays wide & open) ----------
   okDecorSpot(x, z, pad = 2.5) {
     const r = Math.hypot(x - WINTER.x, z - WINTER.z);
     if (r > WINTER.r - 8) return false;
-    // Keep frozen lake open
     if (Math.hypot(x - WINTER_LAKE.x, z - WINTER_LAKE.z) < WINTER_LAKE.r + pad + 2) return false;
-    // Keep cave interior and entrance open
-    if (Math.hypot(x - WINTER_CAVE.x, z - (WINTER_CAVE.z + 4)) < 18 + pad) return false;
-    // Keep mountain pass entrance open
+    if (inMineArea(x, z)) return false;
+    if (Math.hypot(x - WINTER_CAVE.x, z - (WINTER_CAVE.z + 16)) < 18 + pad) return false;
     if (Math.hypot(x - WINTER_PASS.x, z - WINTER_PASS.zEnd) < 13 + pad) return false;
     return true;
   }
@@ -448,7 +933,6 @@ export class WinterLand {
     const spots = [];
     for (let i = 0; i < 600 && spots.length < 40; i++) {
       const a = this.rng() * Math.PI * 2;
-      // Bias trees towards the outer half of the plain so the center feels big & open
       const r = 28 + Math.pow(this.rng(), 0.7) * (WINTER.r - 36);
       const x = WINTER.x + Math.cos(a) * r;
       const z = WINTER.z + Math.sin(a) * r;
@@ -468,7 +952,6 @@ export class WinterLand {
       trunk.castShadow = true;
       tree.add(trunk);
 
-      // 3 layered pine tiers, each with a thick white snow cap
       [
         { y: 2.2, r: 2.1, h: 2.3 },
         { y: 3.7, r: 1.6, h: 2.0 },
@@ -489,7 +972,7 @@ export class WinterLand {
     });
   }
 
-  // ---------- 6. Glowing ice crystal clusters ----------
+  // ---------- 9. Glowing ice crystal clusters ----------
   addCrystalCluster(x, y, z, scale = 1) {
     const mat = new THREE.MeshPhongMaterial({
       color: 0xaef0ff,
@@ -535,7 +1018,7 @@ export class WinterLand {
     });
   }
 
-  // ---------- 7. Gentle snowfall over the winterland ----------
+  // ---------- 10. Gentle snowfall over the winterland (outside the cave) ----------
   buildSnowfall() {
     const pos = new Float32Array(FLAKES * 3);
     const seed = new Float32Array(FLAKES);
@@ -584,16 +1067,57 @@ export class WinterLand {
     this.game.scene.add(this.flakes);
   }
 
-  update() {
+  // ---------- Frame update (minecart physics, ore respawn, snowfall) ----------
+  update(delta = 0.016) {
     const g = this.game;
+    const t = g.clock.elapsedTime;
     const cam = g.camera.position;
-    const inZone = cam.z < -112 && Math.abs(cam.x) < 130;
+
+    // 1. Snowfall outside the mine cave
+    const inZone = cam.z < -112 && Math.abs(cam.x) < 130 && !inMineArea(cam.x, cam.z);
     this.flakes.visible = inZone;
     if (inZone) {
       const fade = smoothstep(-112, -135, cam.z);
-      this.snowMat.uniforms.uTime.value = g.clock.elapsedTime;
+      this.snowMat.uniforms.uTime.value = t;
       this.snowMat.uniforms.uCenter.value.copy(cam);
       this.snowMat.uniforms.uOpacity.value = fade * 0.85;
+    }
+
+    // 2. Ore respawn after ORE_RESPAWN seconds
+    for (let i = 0; i < this.ores.length; i++) {
+      const o = this.ores[i];
+      if (!o.alive && t - o.minedAt > ORE_RESPAWN) {
+        o.alive = true;
+        o.group.visible = true;
+      }
+    }
+
+    // 3. Accelerating Minecart ride through all shafts!
+    if (this.ridingCart) {
+      if (g.isDowned) {
+        this.exitCart();
+        return;
+      }
+      this.cartRideTime += delta;
+      // The longer you ride, the faster the minecart gets!
+      this.cartSpeed = Math.min(34, 6.5 + this.cartRideTime * 1.5);
+      const distStep = this.cartSpeed * delta;
+      this.cartT = (this.cartT + distStep / this.railLength) % 1;
+      const { p, tan } = this.positionCartAt(this.cartT);
+
+      // Seat the sister nicely inside the minecart facing forward
+      g.playerGroup.position.set(p.x, FLOOR_Y + 0.42, p.z);
+      g.playerGroup.rotation.y = Math.atan2(tan.x, tan.z);
+
+      // Rhythmic rail clack sound that speeds up as you accelerate
+      this.railTickAcc += distStep;
+      if (this.railTickAcc >= 3.2) {
+        this.railTickAcc = 0;
+        sfx.step('stone');
+        if (this.cartSpeed > 15) {
+          g.fx.burst(new THREE.Vector3(p.x, FLOOR_Y + 0.35, p.z), [new THREE.Color(1.8, 2.2, 2.6)], 4, { speed: 1.5, up: 0.6, size: 0.22, life: 0.35 });
+        }
+      }
     }
   }
 }

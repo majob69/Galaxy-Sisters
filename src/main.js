@@ -31,7 +31,7 @@ import { Wildlife } from './wildlife.js';
 import { Challenges } from './challenges.js';
 import { Pet } from './pet.js';
 import { StarCastle, castleHeight, CASTLE } from './castle.js';
-import { WinterLand, winterHeight, WINTER, WINTER_PASS, inWinterArea, inWinterPass } from './winterland.js';
+import { WinterLand, winterHeight, WINTER, WINTER_PASS, inWinterArea, inWinterPass, inMineArea } from './winterland.js';
 import { WorldMap } from './worldmap.js';
 import { PhotoMode } from './photomode.js';
 import { WORLD_SEED, mulberry32, sfx } from './game/shared.js';
@@ -183,8 +183,9 @@ class GalaxySistersGame {
     // the fourth world: the star castle (portal in the forest after Morvanta)
     this.castle = new StarCastle(this);
     this.interactions.register(() => this.castle.getInteraction());
-    // Vast open snow region behind the northern mountains
+    // Vast open snow region behind the northern mountains (with big mine cave & minecart)
     this.winterLand = new WinterLand(this);
+    this.interactions.register(() => this.winterLand.getInteraction());
     this.worldMap = new WorldMap(this);
     this.photo = new PhotoMode(this);
 
@@ -247,6 +248,7 @@ class GalaxySistersGame {
   inWorldBounds(x, z) {
     if (x > 300) return Math.hypot(x - FOREST.x, z - FOREST.z) < FOREST.r + 2;
     if (x < -300) return Math.hypot(x - CASTLE.x, z - CASTLE.z) < CASTLE.r - 1;
+    if (inMineArea(x, z)) return true;
     if (inWinterArea(x, z)) return Math.hypot(x - WINTER.x, z - WINTER.z) <= WINTER.r - 2 || inWinterPass(x, z);
     if (inWinterPass(x, z)) return true;
     return Math.abs(x) <= 96 && Math.abs(z) <= 96;
@@ -269,6 +271,7 @@ class GalaxySistersGame {
       if (d > r) { pos.x = CASTLE.x + (dx / d) * r; pos.z = CASTLE.z + (dz / d) * r; }
       return;
     }
+    if (inMineArea(pos.x, pos.z)) return;
     if (inWinterArea(pos.x, pos.z)) {
       if (inWinterPass(pos.x, pos.z)) return;
       const dx = pos.x - WINTER.x;

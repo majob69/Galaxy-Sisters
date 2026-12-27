@@ -36,6 +36,9 @@ export const ITEMS = {
   glass: { name: 'Glas', icon: '🔷', kind: 'material', price: 7 },
   rope: { name: 'Seil', icon: '🪢', kind: 'material', price: 5 },
   cloth: { name: 'Stoff', icon: '🧵', kind: 'material', price: 6 },
+  iron: { name: 'Eisen', icon: '⚙️', kind: 'material', price: 6 },
+  copper: { name: 'Kupfer', icon: '🟠', kind: 'material', price: 5 },
+  gold: { name: 'Gold', icon: '✨', kind: 'material', price: 12 },
   // furniture: bought at the building stall or crafted at the workbench, placed in your house or on the building land
   chair: { name: 'Stuhl', icon: '🪑', kind: 'furniture', price: 12, recipe: { wood: 2, rope: 1 } },
   table: { name: 'Tisch', icon: '🟫', kind: 'furniture', price: 16, recipe: { wood: 3, stone: 1 } },
@@ -48,7 +51,8 @@ export const ITEMS = {
   // puzzle helpers
   weight: { name: 'Sternen-Gewicht', icon: '⚖️', kind: 'tool', price: 12, desc: 'Leg es auf eine Platte des Sternen-Tors – sie bleibt gedrückt.' },
   candle: { name: 'Elementkerze', icon: '🕯️', kind: 'tool', price: 10, desc: 'Entzündet am Elemente-Schrein den nächsten Altar für 15 Sekunden.' },
-  lantern: { name: 'Frostlaterne', icon: '🏮', kind: 'tool', price: 8, desc: 'Schützt eine Weile vor Glaciels Frost (nicht langsamer).' }
+  lantern: { name: 'Frostlaterne', icon: '🏮', kind: 'tool', price: 8, desc: 'Schützt eine Weile vor Glaciels Frost (nicht langsamer).' },
+  pickaxe: { name: 'Spitzhacke', icon: '⛏️', kind: 'tool', price: 0, desc: 'Damit baust du Eisen, Kupfer und Gold in den Minenschächten der Schneehöhle ab!' }
 };
 
 export const FURNITURE = Object.keys(ITEMS).filter(id => ITEMS[id].kind === 'furniture');

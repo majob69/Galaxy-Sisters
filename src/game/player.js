@@ -223,6 +223,10 @@ export const playerMethods = {
 
   doJump() {
     if (this.isDowned || (this.arenaLock && this.arenaLock.promptOpen)) return;
+    if (this.winterLand && this.winterLand.ridingCart) {
+      this.winterLand.exitCart();
+      return;
+    }
     if (this.isGrabbed) {
       this.morvanta.onJumpWhileGrabbed();
       return;
@@ -255,6 +259,12 @@ export const playerMethods = {
   // 9.1 VERIFIED SMOOTH PHYSICS & MOVEMENT
   // ==========================================
   updatePlayerMovement(delta, dtFactor) {
+    if (this.winterLand && this.winterLand.ridingCart) {
+      this.playerIsMoving = false;
+      this.playerVelY = 0;
+      this.isGrounded = true;
+      return;
+    }
     const current = SISTERS[this.activeSisterIdx];
     let moveX = 0;
     let moveZ = 0;
