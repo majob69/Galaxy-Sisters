@@ -12,7 +12,7 @@ export const SISTER_STYLES = [
   },
   { // Stella: golden hair, white & gold star dress
     hair: 0xffd35c, hairShade: 0xf2b53a, dress: 0xfff6ea, bodice: 0xffffff, trim: 0xf2b400,
-    boots: 0xfffaf0, skin: 0xffe4d2, iris: 0x5f86ff, emblem: 'star', hairStyle: 'wavy'
+    boots: 0xfffaf0, skin: 0xffe4d2, iris: 0x5f86ff, emblem: 'star', hairStyle: 'bun'
   },
   { // Sol: orange twin tails, sunny outfit, sun-kissed skin
     hair: 0xff9a1f, hairShade: 0xff6f00, dress: 0xffa51f, bodice: 0xffc24d, trim: 0xffe08a,
@@ -47,6 +47,113 @@ export const SKIN_VARIANTS = [
     { name: 'Dunkle Materie', dress: 0x111133, bodice: 0x2b1b66, trim: 0xff8ad8, hair: 0x5b2bb0, hairShade: 0x3f1c85, boots: 0x1a1240 }
   ]
 ];
+
+// ---------- Patterned skirt textures (white base multiplied by M.dress.color + crisp sister motifs!) ----------
+const skirtTexCache = new Map();
+function getSkirtPatternTex(idx) {
+  if (skirtTexCache.has(idx)) return skirtTexCache.get(idx);
+  const W = 512, H = 256;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  // Pure white base so M.dress.color tints the fabric naturally
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle vertical pleated shading stripes
+  for (let i = 0; i < 16; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(60,40,100,0.06)';
+    ctx.fillRect(i * (W / 16), 0, W / 16, H);
+  }
+
+  // Ornate bottom lace & motif border (Lathe UV v=0 is bottom hem, v=1 is waist; Canvas y=H is v=0!)
+  const hemY = H - 38;
+  ctx.strokeStyle = idx === 0 ? '#5c6bc0' : idx === 1 ? '#f2b400' : idx === 2 ? '#ffe08a' : '#e0aaff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let x = 0; x <= W; x += 32) {
+    ctx.arc(x + 16, H - 14, 16, Math.PI, 0);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, hemY - 12);
+  ctx.lineTo(W, hemY - 12);
+  ctx.stroke();
+
+  const drawStar = (cx, cy, r, col) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
+      const rad = k % 2 === 0 ? r : r * 0.45;
+      const px = cx + Math.cos(a) * rad;
+      const py = cy + Math.sin(a) * rad;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  if (idx === 0) {
+    // Luna: crescent moons + twinkling starlight dots
+    for (let i = 0; i < 8; i++) {
+      const cx = i * 64 + 32;
+      const cy = H - 78 - (i % 2) * 34;
+      ctx.fillStyle = '#4c5bd4';
+      ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(cx + 5, cy - 3, 11, 0, Math.PI * 2); ctx.fill();
+      drawStar(cx + 18, cy - 16, 6, '#ffe066');
+    }
+  } else if (idx === 1) {
+    // Stella: golden 5-pointed stars & delicate starlight sparkles
+    for (let i = 0; i < 10; i++) {
+      const cx = i * 51 + 25;
+      const cy = H - 72 - (i % 2) * 44;
+      drawStar(cx, cy, 13, '#f2b400');
+      drawStar(cx + 22, cy - 28, 7, '#5f86ff');
+    }
+  } else if (idx === 2) {
+    // Sol: golden sunbursts & flame filigree
+    for (let i = 0; i < 8; i++) {
+      const cx = i * 64 + 32;
+      const cy = H - 76 - (i % 2) * 36;
+      ctx.fillStyle = '#ffea75';
+      ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ff6b00';
+      ctx.lineWidth = 2.5;
+      for (let r = 0; r < 8; r++) {
+        const a = (r / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12);
+        ctx.lineTo(cx + Math.cos(a) * 19, cy + Math.sin(a) * 19);
+        ctx.stroke();
+      }
+    }
+  } else {
+    // Planeta: mini ringed planets & shimmering galaxy constellations
+    for (let i = 0; i < 8; i++) {
+      const cx = i * 64 + 32;
+      const cy = H - 76 - (i % 2) * 38;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#e0aaff';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 19, 6, -0.3, 0, Math.PI * 2); ctx.stroke();
+      drawStar(cx + 22, cy - 22, 6, '#ffffff');
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  skirtTexCache.set(idx, tex);
+  return tex;
+}
 
 // ---------- Painted anime eye (one textured plane instead of 7 meshes) ----------
 const eyeTexCache = new Map();
@@ -236,6 +343,14 @@ export class ChibiRig {
     this.emblemGroup = new THREE.Group();
     this.emblemGroup.position.set(0, 0.24, 0.2);
     this.torso.add(this.emblemGroup);
+    // Optional royal cape pivot at upper back (used by Sol!)
+    this.capeGroup = new THREE.Group();
+    this.capeGroup.position.set(0, 0.36, -0.18);
+    this.torso.add(this.capeGroup);
+    // Dedicated sister-specific orbiting aura & halo group!
+    this.auraGroup = new THREE.Group();
+    this.hips.add(this.auraGroup);
+    this.auraItems = [];
     this.mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8), M.skin, this.torso, 0, 0.42, 0);
 
     this.arms = [-1, 1].map(side => {
@@ -356,7 +471,43 @@ export class ChibiRig {
       this.sideLocks.push({ pivot, side });
     });
 
-    if (style === 'long' || style === 'wavy' || style === 'flowing') {
+    if (style === 'bun') {
+      // Stella: neat tucked nape hair + cute high Hair Bun (Dutt) + Big Golden Star + 2 Japanese Kanzashi Hairsticks in her eye color (#5f86ff)!
+      const nape = this.mesh(new THREE.SphereGeometry(0.32, 12, 10), M.hairShade, this.hairBack, 0, -0.06, 0.06);
+      nape.scale.set(1.15, 0.9, 0.72);
+      const bunGrp = new THREE.Group();
+      bunGrp.position.set(0, 0.46, -0.14);
+      g.add(bunGrp);
+      const bun = this.mesh(new THREE.SphereGeometry(0.24, 14, 12), M.hair, bunGrp, 0, 0, 0);
+      bun.scale.set(1.08, 0.96, 1.0);
+      const bunRing = this.mesh(new THREE.TorusGeometry(0.21, 0.036, 8, 20), M.trim, bunGrp, 0, -0.08, 0);
+      bunRing.rotation.x = Math.PI / 2;
+
+      // Big glowing Golden Star nestled prominently on Stella's bun!
+      const bigStar = this.mesh(new THREE.OctahedronGeometry(0.17, 0), M.emblem, bunGrp, 0.16, 0.04, 0.14);
+      bigStar.scale.set(1.15, 1.15, 0.42);
+      bigStar.rotation.z = 0.25;
+      const bigStar2 = this.mesh(new THREE.OctahedronGeometry(0.13, 0), M.emblem, bunGrp, 0.16, 0.04, 0.14);
+      bigStar2.scale.set(1.15, 1.15, 0.42);
+      bigStar2.rotation.z = 0.25 + Math.PI / 4;
+
+      // Two crossed Japanese Hairsticks (Kanzashi Stäbchen) in Stella's sapphire eye color (#5f86ff) with glowing pearl tips!
+      const stickMat = new THREE.MeshLambertMaterial({ color: 0x5f86ff, emissive: 0x2644b8, emissiveIntensity: 0.45 });
+      stickMat.userData.noNightGlow = true;
+      const pearlMat = new THREE.MeshBasicMaterial({ color: 0xd8ecff });
+      pearlMat.userData.noNightGlow = true;
+      [-1, 1].forEach(side => {
+        const stick = new THREE.Group();
+        stick.position.set(0, 0.02, -0.02);
+        stick.rotation.z = side * 0.62;
+        stick.rotation.x = 0.12;
+        const shaft = this.mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.82, 8), stickMat, stick, 0, 0, 0, false);
+        shaft.position.y = 0.04;
+        this.mesh(new THREE.SphereGeometry(0.046, 10, 8), pearlMat, stick, 0, 0.46, 0, false);
+        this.mesh(new THREE.SphereGeometry(0.03, 8, 6), M.emblem, stick, 0, 0.39, 0, false);
+        bunGrp.add(stick);
+      });
+    } else if (style === 'long' || style === 'wavy' || style === 'flowing') {
       const length = style === 'flowing' ? 0.98 : 0.84;
       // 7 layered overlapping back hair strands for rich anime volume
       for (let i = -3; i <= 3; i++) {
@@ -482,6 +633,131 @@ export class ChibiRig {
     }
   }
 
+  buildSisterAura(idx) {
+    const M = this.mats;
+    this.clearGroup(this.capeGroup);
+    this.clearGroup(this.auraGroup);
+    this.auraItems = [];
+    this.solSun = null;
+    this.planetaRingHalo = null;
+    this.lunaHalo = null;
+
+    if (idx === 0) {
+      // 🌙 LUNA: Detailed ornate Moon Halo above/behind head + orbiting mini-moons & circular glowing particles!
+      const halo = new THREE.Group();
+      halo.position.set(0, 2.28, -0.18);
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.025, 8, 28), new THREE.MeshBasicMaterial({ color: 0xd8d0ff }));
+      halo.add(outerRing);
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.018, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+      halo.add(innerRing);
+      const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.065, 8, 20, Math.PI * 1.35), new THREE.MeshBasicMaterial({ color: 0xfff4b8 }));
+      crescent.rotation.z = 0.7;
+      halo.add(crescent);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0x90e0ef }));
+      gem.position.set(0.05, 0.02, 0);
+      halo.add(gem);
+      this.auraGroup.add(halo);
+      this.lunaHalo = halo;
+
+      // Orbiting mini crescent moons + circular glowing particles around Luna!
+      for (let i = 0; i < 12; i++) {
+        const isMoon = i % 3 === 0;
+        const m = isMoon
+          ? new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.024, 6, 14, Math.PI * 1.3), new THREE.MeshBasicMaterial({ color: 0xffe699 }))
+          : new THREE.Mesh(new THREE.SphereGeometry(0.052 + (i % 2) * 0.02, 8, 8), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xc6b6ff : 0xffffff }));
+        this.auraGroup.add(m);
+        this.auraItems.push({ mesh: m, r: 0.78 + (i % 3) * 0.18, y: 0.55 + (i / 12) * 1.55, sp: (i % 2 ? 1 : -1) * 1.15, ph: i * 0.85, spin: isMoon });
+      }
+    } else if (idx === 1) {
+      // ⭐ STELLA: Orbiting little golden 3D stars & shimmering starlight particles around her!
+      for (let i = 0; i < 14; i++) {
+        const isStar = i % 2 === 0;
+        const m = isStar
+          ? new THREE.Mesh(new THREE.OctahedronGeometry(0.078, 0), new THREE.MeshBasicMaterial({ color: 0xffe066 }))
+          : new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0x8cb4ff : 0xffffff }));
+        if (isStar) m.scale.set(1, 1, 0.45);
+        this.auraGroup.add(m);
+        this.auraItems.push({ mesh: m, r: 0.75 + (i % 3) * 0.2, y: 0.48 + (i / 14) * 1.65, sp: (i % 2 ? 1.3 : -1.1), ph: i * 0.72, spin: true });
+      }
+    } else if (idx === 2) {
+      // ☀️ SOL: Radiant 3D Sun behind her head + Flowing Royal Cape (Umhang) + golden sun particles!
+      const sun = new THREE.Group();
+      sun.position.set(0, 1.85, -0.46);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0xffb703, side: THREE.DoubleSide }));
+      sun.add(disc);
+      const core = new THREE.Mesh(new THREE.CircleGeometry(0.28, 18), new THREE.MeshBasicMaterial({ color: 0xfff3b0, side: THREE.DoubleSide }));
+      core.position.z = 0.015;
+      sun.add(core);
+      for (let r = 0; r < 12; r++) {
+        const a = (r / 12) * Math.PI * 2;
+        const ray = new THREE.Mesh(new THREE.ConeGeometry(0.065, r % 2 === 0 ? 0.34 : 0.22, 4), new THREE.MeshBasicMaterial({ color: r % 2 === 0 ? 0xff9a1f : 0xffe066 }));
+        ray.position.set(Math.cos(a) * 0.56, Math.sin(a) * 0.56, 0);
+        ray.rotation.z = a - Math.PI / 2;
+        sun.add(ray);
+      }
+      this.auraGroup.add(sun);
+      this.solSun = sun;
+
+      // Flowing Royal Solar Cape (Umhang) draped from her shoulders!
+      const capeMat = new THREE.MeshLambertMaterial({ color: 0xff6b00, emissive: 0x7a2600, emissiveIntensity: 0.35, side: THREE.DoubleSide, flatShading: true });
+      capeMat.userData.noNightGlow = true;
+      const capeTrimMat = new THREE.MeshBasicMaterial({ color: 0xffe066, side: THREE.DoubleSide });
+      capeTrimMat.userData.noNightGlow = true;
+      const capeShape = new THREE.CylinderGeometry(0.24, 0.62, 1.18, 10, 1, true, Math.PI * 0.68, Math.PI * 0.64);
+      const cape = new THREE.Mesh(capeShape, capeMat);
+      cape.position.set(0, -0.58, -0.04);
+      cape.rotation.x = 0.22;
+      this.capeGroup.add(cape);
+      const capeTrim = new THREE.Mesh(new THREE.TorusGeometry(0.61, 0.028, 6, 18, Math.PI * 0.64), capeTrimMat);
+      capeTrim.rotation.set(Math.PI / 2 + 0.22, 0, Math.PI * 0.68);
+      capeTrim.position.set(0, -1.14, -0.18);
+      this.capeGroup.add(capeTrim);
+
+      // Shimmering golden-amber particles around Sol
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffe066 : 0xff7b00 }));
+        this.auraGroup.add(m);
+        this.auraItems.push({ mesh: m, r: 0.8 + (i % 3) * 0.2, y: 0.5 + (i / 12) * 1.65, sp: 1.2, ph: i * 0.8, spin: true });
+      }
+    } else {
+      // 🪐 PLANETA: Large slowly rotating Planet-Ring Halo around her + shimmering galaxy particles!
+      const halo = new THREE.Group();
+      halo.position.set(0, 1.32, 0);
+      halo.rotation.set(0.42, 0, -0.26);
+      const mainRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.12, 0.045, 8, 44),
+        new THREE.MeshBasicMaterial({ color: 0xd896ff, transparent: true, opacity: 0.88 })
+      );
+      mainRing.rotation.x = Math.PI / 2;
+      halo.add(mainRing);
+      const goldRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.26, 0.022, 6, 44),
+        new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.82 })
+      );
+      goldRing.rotation.x = Math.PI / 2;
+      halo.add(goldRing);
+      // 4 little orbiting moons/stars mounted right on her Planet-Ring Halo!
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2;
+        const sat = new THREE.Mesh(
+          k % 2 === 0 ? new THREE.SphereGeometry(0.08, 10, 8) : new THREE.OctahedronGeometry(0.085, 0),
+          new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0xffde59 : 0xff85c0 })
+        );
+        sat.position.set(Math.cos(a) * 1.18, 0, Math.sin(a) * 1.18);
+        halo.add(sat);
+      }
+      this.auraGroup.add(halo);
+      this.planetaRingHalo = halo;
+
+      // Shimmering violet-pink galaxy particles around Planeta
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 8), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xe0aaff : 0xff85c0 }));
+        this.auraGroup.add(m);
+        this.auraItems.push({ mesh: m, r: 0.82 + (i % 3) * 0.22, y: 0.45 + (i / 12) * 1.65, sp: -0.95, ph: i * 0.85, spin: false });
+      }
+    }
+  }
+
   setStyle(idx, variant = 0) {
     this.sisterIdx = idx;
     const st = { ...SISTER_STYLES[idx], ...(SKIN_VARIANTS[idx][variant] || {}) };
@@ -493,6 +769,8 @@ export class ChibiRig {
     M.hair.color.setHex(st.hair);
     M.hairShade.color.setHex(st.hairShade);
     M.dress.color.setHex(st.dress);
+    M.dress.map = getSkirtPatternTex(idx);
+    M.dress.needsUpdate = true;
     M.bodice.color.setHex(st.bodice);
     M.trim.color.setHex(st.trim);
     M.boots.color.setHex(st.boots);
@@ -501,6 +779,7 @@ export class ChibiRig {
     M.dress.emissive = new THREE.Color(idx === 3 ? 0x2a0a55 : 0x000000);
     this.buildHairStyle(st.hairStyle);
     this.buildEmblem(st.emblem);
+    this.buildSisterAura(idx);
   }
 
   setOpacity(alpha) {
@@ -772,6 +1051,28 @@ export class ChibiRig {
           tail.rotation.x = 0.18 + this.hairSway * 0.85 + flutter * (state.moving || state.ridingCart ? 0.2 : 0.06);
         });
       }
+    }
+
+    // Animate Sol's flowing Cape, Sol's Sun, Luna's detailed Moon Halo, Planeta's rotating Planet-Ring Halo & shimmering Aura Particles!
+    if (this.capeGroup && this.capeGroup.children.length) {
+      this.capeGroup.rotation.x = 0.14 + this.hairSway * 1.15 + Math.sin(t * (state.moving ? 8 : 2.6)) * 0.08;
+    }
+    if (this.solSun) {
+      this.solSun.rotation.z = t * 0.65;
+    }
+    if (this.lunaHalo) {
+      this.lunaHalo.position.y = 2.28 + Math.sin(t * 2.4) * 0.06;
+      this.lunaHalo.rotation.y = Math.sin(t * 1.1) * 0.35;
+    }
+    if (this.planetaRingHalo) {
+      this.planetaRingHalo.rotation.y = t * 0.72; // gentle continuous planet-ring rotation!
+    }
+    if (this.auraItems && this.auraItems.length) {
+      this.auraItems.forEach(item => {
+        const a = t * item.sp + item.ph;
+        item.mesh.position.set(Math.cos(a) * item.r, item.y + Math.sin(t * 2.4 + item.ph) * 0.12, Math.sin(a) * item.r);
+        if (item.spin) item.mesh.rotation.y = t * 2.6;
+      });
     }
   }
 }

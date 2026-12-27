@@ -148,19 +148,9 @@ export const playerMethods = {
 
     rig.setStyle(idx, variant);
 
-    if (idx === 0) {
-      const moon = new THREE.Mesh(
-        new THREE.TorusGeometry(0.32, 0.08, 8, 16, Math.PI * 1.3),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
-      );
-      slot.add(moon);
-    } else if (idx === 1) {
-      const star = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.35, 0),
-        new THREE.MeshBasicMaterial({ color: 0xffe066 })
-      );
-      slot.add(star);
-
+    // Detailed halos, sun, planet-ring & orbiting particles now live directly on ChibiRig (characters.js)!
+    // Keep Stella's golden Star Bow slung on her back.
+    if (idx === 1) {
       const bow = new THREE.Mesh(
         new THREE.TorusGeometry(0.5, 0.04, 6, 16, Math.PI),
         new THREE.MeshBasicMaterial({ color: 0xffd166 })
@@ -168,38 +158,6 @@ export const playerMethods = {
       bow.position.set(0.3, -0.6, -0.25);
       bow.rotation.y = Math.PI / 2;
       slot.add(bow);
-    } else if (idx === 2) {
-      const sun = new THREE.Mesh(
-        new THREE.SphereGeometry(0.32, 10, 10),
-        new THREE.MeshBasicMaterial({ color: 0xff7b00 })
-      );
-      slot.add(sun);
-      const corona = new THREE.Mesh(
-        new THREE.RingGeometry(0.36, 0.52, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffc300, side: THREE.DoubleSide })
-      );
-      slot.add(corona);
-    } else if (idx === 3) {
-      const ring1 = new THREE.Mesh(
-        new THREE.TorusGeometry(0.48, 0.05, 6, 20),
-        new THREE.MeshBasicMaterial({ color: 0xc77dff })
-      );
-      ring1.rotation.x = Math.PI / 3;
-      slot.add(ring1);
-
-      const ring2 = new THREE.Mesh(
-        new THREE.TorusGeometry(0.65, 0.03, 6, 20),
-        new THREE.MeshBasicMaterial({ color: 0x9d4edd })
-      );
-      ring2.rotation.x = Math.PI / 2.5;
-      slot.add(ring2);
-
-      const sat = new THREE.Mesh(
-        new THREE.SphereGeometry(0.08, 6, 6),
-        new THREE.MeshBasicMaterial({ color: 0xffde59 })
-      );
-      sat.position.set(0.55, 0.1, 0);
-      slot.add(sat);
     }
   },
 

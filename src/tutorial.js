@@ -107,6 +107,7 @@ export class TutorialIsland {
 
       // Recolor EVERY single body, skin, hair, dress, boot & accessory mesh to pure white or pure black — zero other colors!
       if (rig.emblemGroup) rig.emblemGroup.visible = false;
+      if (rig.auraGroup) rig.auraGroup.visible = false;
       const eyeSet = new Set();
       if (rig.eyes) {
         rig.eyes.forEach(eye => {
