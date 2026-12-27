@@ -61,7 +61,10 @@ export class TutorialIsland {
     this.dummyState = { alive: true, hits: 0, maxHits: 2, hitFlash: 0 };
     this.guideRig = null;
     this.guideGroup = null;
+    this.darkGuideRig = null;
+    this.darkGuideGroup = null;
     this.guideTalkTimer = 0;
+    this.activeSpeaker = 'both';
 
     this.buildIsland();
     this.buildGuideSister();
@@ -70,83 +73,148 @@ export class TutorialIsland {
     game.scene.add(this.root);
   }
 
-  // ---------- Adorable Small White Animated Guide Sister ("✨ Sternen-Fee Nova") ----------
-  buildGuideSister() {
-    const { x: cx, z: cz, y: fy } = TUTORIAL;
-    const grp = new THREE.Group();
-    grp.position.set(cx + 2.6, fy + 0.15, cz + 6.5);
-    grp.scale.setScalar(0.82); // Cute, slightly smaller than the Galaxy Sisters!
-
-    const rig = new ChibiRig();
-    // Style her in pure luminous pearl-white & soft starlight gold!
-    if (rig.mats) {
-      if (rig.mats.hair) { rig.mats.hair.color.setHex(0xffffff); rig.mats.hair.emissive.setHex(0xd8c8ff); rig.mats.hair.emissiveIntensity = 0.25; }
-      if (rig.mats.dress) { rig.mats.dress.color.setHex(0xfff9ff); rig.mats.dress.emissive.setHex(0xffe6f4); rig.mats.dress.emissiveIntensity = 0.2; }
-      if (rig.mats.bodice) { rig.mats.bodice.color.setHex(0xffffff); }
-      if (rig.mats.trim) { rig.mats.trim.color.setHex(0xffd166); }
-      if (rig.mats.shoe) { rig.mats.shoe.color.setHex(0xffe6f4); }
-    }
-    grp.add(rig.group);
-
-    // Floating golden star halo above her head + soft fairy glow
-    const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.32, 0.04, 6, 20),
-      new THREE.MeshBasicMaterial({ color: 0xffe066 })
-    );
-    halo.rotation.x = Math.PI / 2;
-    halo.position.y = 2.05;
-    grp.add(halo);
-    const glow = new THREE.PointLight(0xfff0ff, 1.4, 10);
-    glow.position.y = 1.4;
-    grp.add(glow);
-
-    const gSign = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: makeTutorialSignTex('✨ Sternen-Fee Nova', 'Drücke F für Tipps & Bosse!'),
-      transparent: true,
-      depthWrite: false
-    }));
-    gSign.scale.set(3.6, 0.9, 1);
-    gSign.position.set(0, 2.75, 0);
-    grp.add(gSign);
-
-    this.root.add(grp);
-    this.guideGroup = grp;
-    this.guideRig = rig;
-    this.guideHalo = halo;
+  makeSolidEyeTex(eyeColor, highlightColor) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.fillStyle = eyeColor;
+    ctx.beginPath();
+    ctx.ellipse(64, 66, 46, 54, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = highlightColor;
+    ctx.beginPath();
+    ctx.arc(48, 44, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(76, 84, 6, 0, Math.PI * 2);
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
-  // Friendly German voice narration using Web Speech API (with safe cleanup)
-  speak(text) {
-    this.guideTalkTimer = Math.max(2.5, Math.min(12, text.length * 0.065));
+  // ---------- Adorable Twin Tutorial Guides: White with Black Eyes (Nova) & Black with White Eyes (Nyx)! ----------
+  buildGuideSister() {
+    const { x: cx, z: cz, y: fy } = TUTORIAL;
+
+    const makeTwin = ({ offsetX, bodyHex, hairHex, trimHex, haloHex, eyeHex, hiHex, title }) => {
+      const grp = new THREE.Group();
+      grp.position.set(cx + offsetX, fy + 0.15, cz + 6.5);
+      grp.scale.setScalar(0.82);
+
+      const rig = new ChibiRig();
+      if (rig.mats) {
+        if (rig.mats.skin) { rig.mats.skin.color.setHex(bodyHex); }
+        if (rig.mats.hair) { rig.mats.hair.color.setHex(hairHex); rig.mats.hair.emissive.setHex(bodyHex === 0xffffff ? 0xd8c8ff : 0x1a1026); rig.mats.hair.emissiveIntensity = 0.22; }
+        if (rig.mats.dress) { rig.mats.dress.color.setHex(bodyHex); }
+        if (rig.mats.bodice) { rig.mats.bodice.color.setHex(bodyHex); }
+        if (rig.mats.trim) { rig.mats.trim.color.setHex(trimHex); }
+        if (rig.mats.shoe) { rig.mats.shoe.color.setHex(hairHex); }
+      }
+      // Custom crisp black eyes (for White Guide) or glowing white eyes (for Black Guide)!
+      if (rig.eyes) {
+        const eMat = new THREE.MeshBasicMaterial({ map: this.makeSolidEyeTex(eyeHex, hiHex), transparent: true, depthWrite: false });
+        rig.eyes.forEach(eye => {
+          if (eye.userData.plane) eye.userData.plane.visible = false;
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.21), eMat);
+          m.position.z = 0.012;
+          eye.add(m);
+        });
+      }
+      grp.add(rig.group);
+
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.04, 6, 20),
+        new THREE.MeshBasicMaterial({ color: haloHex })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 2.05;
+      grp.add(halo);
+
+      const gSign = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: makeTutorialSignTex(title, 'Drücke F für Tipps & Bosse!'),
+        transparent: true,
+        depthWrite: false
+      }));
+      gSign.scale.set(3.6, 0.9, 1);
+      gSign.position.set(0, 2.75, 0);
+      grp.add(gSign);
+
+      this.root.add(grp);
+      return { grp, rig, halo };
+    };
+
+    // 1. White Guide with Black Eyes (right side)
+    const white = makeTwin({
+      offsetX: 2.6,
+      bodyHex: 0xffffff,
+      hairHex: 0xf8f6ff,
+      trimHex: 0x1a1a24,
+      haloHex: 0xffe066,
+      eyeHex: '#111118',
+      hiHex: '#ffffff',
+      title: '🤍 Licht-Fee Nova'
+    });
+    this.guideGroup = white.grp;
+    this.guideRig = white.rig;
+    this.guideHalo = white.halo;
+
+    // 2. Black Guide with White Eyes (left side)
+    const black = makeTwin({
+      offsetX: -2.6,
+      bodyHex: 0x16141f,
+      hairHex: 0x0d0b14,
+      trimHex: 0xffffff,
+      haloHex: 0xe6e0ff,
+      eyeHex: '#ffffff',
+      hiHex: '#c8e6ff',
+      title: '🖤 Schatten-Fee Nyx'
+    });
+    this.darkGuideGroup = black.grp;
+    this.darkGuideRig = black.rig;
+    this.darkGuideHalo = black.halo;
+  }
+
+  // Friendly German twin-voice narration: Nova (brighter pitch) & Nyx (deeper pitch) take turns explaining!
+  speak(lines) {
+    const list = Array.isArray(lines) ? lines : [{ who: 'both', text: String(lines) }];
+    const totalChars = list.reduce((acc, item) => acc + item.text.length, 0);
+    this.guideTalkTimer = Math.max(2.5, Math.min(22, totalChars * 0.068));
+    this.activeSpeaker = list[0]?.who || 'both';
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'de-DE';
-      u.rate = 1.02;
-      u.pitch = 1.12;
       const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
       const deVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('de'));
-      if (deVoice) u.voice = deVoice;
-      window.speechSynthesis.speak(u);
+      list.forEach(({ who, text }) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'de-DE';
+        u.rate = 1.03;
+        u.pitch = who === 'nyx' ? 0.9 : 1.18;
+        if (deVoice) u.voice = deVoice;
+        u.onstart = () => { this.activeSpeaker = who || 'both'; };
+        u.onend = () => { this.activeSpeaker = 'both'; };
+        window.speechSynthesis.speak(u);
+      });
     } catch (e) { /* speech unavailable */ }
   }
 
   stopSpeech() {
+    this.activeSpeaker = 'both';
     try { if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
   }
 
   explainBosses() {
-    const story =
-      'Im großen Abenteuer erwarten dich vier starke Bosse! ' +
-      'Als Erstes wartet Vortox im Himmelsgebirge, der wirbelnde Klauenwächter. ' +
-      'Danach triffst du im Schneeland auf Glaciel, den großen Eisgolem – zerschlage zuerst seine drei Frostkristalle! ' +
-      'Im leuchtenden Zauberwald erwartet dich Morvanta, die mit ihrem Sternenkristall das Portal öffnet. ' +
-      'Und ganz am Ende wartet im prächtigen Sternenschloss das große Finale gegen Umbra, die Sternenfresserin!';
-    if (this.titleEl) this.titleEl.textContent = '✨ Nova erklärt die 4 Bosse!';
+    if (this.titleEl) this.titleEl.textContent = '🤍🖤 Nova & Nyx erklären die 4 Bosse!';
     if (this.descEl) this.descEl.textContent = '1. 👾 Vortox · 2. ❄️ Eisgolem Glaciel · 3. 🦋 Morvanta · 4. 🌑 Umbra im Sternenschloss!';
-    this.speak(story);
-    this.game.showToast('✨ Nova erklärt dir alle 4 Bosse: Vortox → Eisgolem Glaciel → Morvanta → Umbra!', 7000);
+    this.speak([
+      { who: 'nova', text: 'Im großen Abenteuer erwarten dich vier starke Bosse! Als Erstes wartet Vortox im Himmelsgebirge, der wirbelnde Klauenwächter.' },
+      { who: 'nyx', text: 'Danach triffst du im Schneeland auf Glaciel, den großen Eisgolem – zerschlage zuerst seine drei Frostkristalle!' },
+      { who: 'nova', text: 'Im leuchtenden Zauberwald erwartet dich Morvanta, die mit ihrem Sternenkristall das Portal öffnet.' },
+      { who: 'nyx', text: 'Und ganz am Ende wartet im prächtigen Sternenschloss das große Finale gegen Umbra, die Sternenfresserin!' }
+    ]);
+    this.game.showToast('🤍🖤 Nova & Nyx erklären dir gemeinsam alle 4 Bosse: Vortox → Glaciel → Morvanta → Umbra!', 7500);
   }
 
   // ---------- Build the richly detailed floating practice island ----------
@@ -398,8 +466,11 @@ export class TutorialIsland {
     g.prevPlayerPos = g.playerGroup.position.clone();
     g.controls.target.set(sx, sy + 1.6, sz);
     g.controls.update();
-    g.showToast('🎓 Willkommen auf der Tutorial-Insel! Sternen-Fee Nova erklärt dir alles.', 4500);
-    this.speak('Hallo und willkommen bei Galaxy Sisters! Ich bin Nova und erkläre dir alles. Laufe zuerst mit W, A, S, D oder dem Joystick links in den grünen Zielring!');
+    g.showToast('🎓 Willkommen! Licht-Fee Nova & Schatten-Fee Nyx erklären dir gemeinsam alles.', 4800);
+    this.speak([
+      { who: 'nova', text: 'Hallo und willkommen bei Galaxy Sisters! Ich bin Nova.' },
+      { who: 'nyx', text: 'Und ich bin Nyx! Wir beide erklären dir zusammen alles. Laufe zuerst mit W, A, S, D oder dem Joystick links in den grünen Zielring!' }
+    ]);
   }
 
   exitToGame() {
@@ -444,11 +515,20 @@ export class TutorialIsland {
     sfx.collect();
     this.game.fx.burst(this.game.playerGroup.position.clone().add(new THREE.Vector3(0, 1.4, 0)), [new THREE.Color(2.6, 2.1, 0.8), new THREE.Color(2.4, 1.0, 2.2)], 45, { speed: 5, up: 3, size: 0.35, gravity: 2 });
     if (next === 1) {
-      this.speak('Super! Jetzt üben wir das Springen. Drücke die Leertaste oder den Sprungknopf rechts, um über die fünf leichten schwebenden Platten bis zum goldenen Stern zu hüpfen!');
+      this.speak([
+        { who: 'nova', text: 'Super! Jetzt üben wir gemeinsam das Springen.' },
+        { who: 'nyx', text: 'Drücke die Leertaste oder den Sprungknopf rechts, um über die fünf leichten schwebenden Platten bis zum goldenen Stern zu hüpfen!' }
+      ]);
     } else if (next === 2) {
-      this.speak('Klasse gesprungen! Mit den Tasten eins bis vier wechselst du zwischen den vier Schwestern Luna, Stella, Sol und Planeta. Teste jetzt eine deiner magischen Kräfte mit E oder R!');
+      this.speak([
+        { who: 'nyx', text: 'Klasse gesprungen! Mit den Tasten eins bis vier wechselst du zwischen den vier Schwestern Luna, Stella, Sol und Planeta.' },
+        { who: 'nova', text: 'Teste jetzt eine deiner magischen Kräfte mit E oder R!' }
+      ]);
     } else if (next === 3) {
-      this.speak('Wunderbar! Jetzt siehst du rechts den kleinen Mini-Boss. Triff ihn einfach zweimal mit deinen Kräften, zum Beispiel mit E!');
+      this.speak([
+        { who: 'nova', text: 'Wunderbar gemacht! Jetzt siehst du rechts den kleinen Mini-Boss.' },
+        { who: 'nyx', text: 'Triff ihn einfach zweimal mit deinen Kräften, zum Beispiel mit E – dann hast du ihn besiegt!' }
+      ]);
     } else if (next === 4) {
       setTimeout(() => { if (this.active) this.explainBosses(); }, 900);
     }
@@ -497,7 +577,11 @@ export class TutorialIsland {
     const pp = this.game.playerGroup.position;
     if (this.guideGroup) {
       const dg = Math.hypot(pp.x - this.guideGroup.position.x, pp.z - this.guideGroup.position.z);
-      if (dg < 3.6) return { dist: dg, label: '✨ Mit Nova sprechen (Bosse & Tipps)', action: () => this.explainBosses() };
+      if (dg < 3.6) return { dist: dg, label: '🤍 Mit Nova sprechen (Bosse & Tipps)', action: () => this.explainBosses() };
+    }
+    if (this.darkGuideGroup) {
+      const dg2 = Math.hypot(pp.x - this.darkGuideGroup.position.x, pp.z - this.darkGuideGroup.position.z);
+      if (dg2 < 3.6) return { dist: dg2, label: '🖤 Mit Nyx sprechen (Bosse & Tipps)', action: () => this.explainBosses() };
     }
     const de = Math.hypot(pp.x - this.exitPos.x, pp.z - this.exitPos.z);
     if (de < 3.6) return { dist: de, label: '🚀 Ins Abenteuer starten', action: () => this.exitToGame() };
@@ -559,21 +643,24 @@ export class TutorialIsland {
       }
     }
 
-    // Animate adorable white Guide Sister Nova floating gently, turning toward you & waving while speaking!
-    if (this.guideGroup && this.guideRig) {
-      const targetPos = new THREE.Vector3(pp.x + 2.6, Math.max(TUTORIAL.y + 0.25, pp.y + 0.35), pp.z - 2.2);
-      this.guideGroup.position.lerp(targetPos, Math.min(1, delta * 1.4));
-      this.guideGroup.position.y += Math.sin(t * 2.6) * 0.012;
-      this.guideGroup.rotation.y = Math.atan2(pp.x - this.guideGroup.position.x, pp.z - this.guideGroup.position.z);
-      this.guideRig.update(delta, { moving: false, grounded: false, swimming: false, velY: 0, downed: false });
-      if (this.guideHalo) this.guideHalo.rotation.z = t * 1.4;
-      if (this.guideTalkTimer > 0) {
-        this.guideTalkTimer = Math.max(0, this.guideTalkTimer - delta);
-        if (this.guideRig.arms && this.guideRig.arms[1]) {
-          this.guideRig.arms[1].rotation.set(-1.9, 0, -0.45 + Math.sin(t * 10) * 0.35);
-        }
+    // Animate both Twin Guides: White Nova (right) & Black Nyx (left) floating gently & waving while speaking!
+    if (this.guideTalkTimer > 0) this.guideTalkTimer = Math.max(0, this.guideTalkTimer - delta);
+    [
+      { id: 'nova', grp: this.guideGroup, rig: this.guideRig, halo: this.guideHalo, ox: 2.6, ph: 0 },
+      { id: 'nyx', grp: this.darkGuideGroup, rig: this.darkGuideRig, halo: this.darkGuideHalo, ox: -2.6, ph: Math.PI }
+    ].forEach(({ id, grp, rig, halo, ox, ph }) => {
+      if (!grp || !rig) return;
+      const targetPos = new THREE.Vector3(pp.x + ox, Math.max(TUTORIAL.y + 0.25, pp.y + 0.35), pp.z - 2.2);
+      grp.position.lerp(targetPos, Math.min(1, delta * 1.4));
+      grp.position.y += Math.sin(t * 2.6 + ph) * 0.012;
+      grp.rotation.y = Math.atan2(pp.x - grp.position.x, pp.z - grp.position.z);
+      rig.update(delta, { moving: false, grounded: false, swimming: false, velY: 0, downed: false });
+      if (halo) halo.rotation.z = t * (ox > 0 ? 1.4 : -1.4);
+      const isTalking = this.guideTalkTimer > 0 && (this.activeSpeaker === 'both' || this.activeSpeaker === id);
+      if (isTalking && rig.arms && rig.arms[1]) {
+        rig.arms[1].rotation.set(-1.9, 0, -0.45 + Math.sin(t * 10 + ph) * 0.35);
       }
-    }
+    });
 
     // Fluttering butterflies
     this.butterflies.forEach(b => {
