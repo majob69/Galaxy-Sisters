@@ -149,6 +149,45 @@ function createFrozenLakeTexture() {
   return tex;
 }
 
+function createCobwebTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(235, 244, 255, 0.72)';
+  ctx.lineWidth = 1.6;
+  // Corner web anchored at top-left (0, 0)
+  const spokes = 7;
+  for (let i = 0; i <= spokes; i++) {
+    const a = (i / spokes) * (Math.PI * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * 124, Math.sin(a) * 124);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.15;
+  for (let r = 20; r <= 110; r += 18) {
+    ctx.beginPath();
+    for (let i = 0; i <= spokes; i++) {
+      const a = (i / spokes) * (Math.PI * 0.5);
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else {
+        const prevA = ((i - 1) / spokes) * (Math.PI * 0.5);
+        const midA = (a + prevA) * 0.5;
+        const sag = r * 0.88;
+        ctx.quadraticCurveTo(Math.cos(midA) * sag, Math.sin(midA) * sag, x, y);
+      }
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function signTexture(text) {
   const c = document.createElement('canvas');
   c.width = 340;
@@ -619,7 +658,22 @@ export class WinterLand {
       { ax: cx, az: cz - 42, bx: cx + 34, bz: cz - 42, w: 7.2, h: 6.0 }
     ];
 
-    const addTimberFrame = (x, z, rotY, w, h, withLantern) => {
+    const cobwebMat = new THREE.MeshBasicMaterial({
+      map: createCobwebTexture(),
+      transparent: true,
+      opacity: 0.75,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const addCobweb = (x, y, z, rotY, size = 2.1, flipX = false) => {
+      const web = new THREE.Mesh(new THREE.PlaneGeometry(size, size), cobwebMat);
+      web.position.set(x, y, z);
+      web.rotation.y = rotY;
+      if (flipX) web.scale.x = -1;
+      g.scene.add(web);
+    };
+
+    const addTimberFrame = (x, z, rotY, w, h, withLantern, withWeb) => {
       const grp = new THREE.Group();
       grp.position.set(x, by, z);
       grp.rotation.y = rotY;
@@ -647,6 +701,15 @@ export class WinterLand {
         grp.add(lamp);
       }
       this.staticGroup.add(grp);
+
+      // Hanging cobwebs in the upper corners of the timber frames
+      if (withWeb) {
+        const nx = Math.cos(rotY);
+        const nz = -Math.sin(rotY);
+        const webSide = withWeb > 0 ? 1 : -1;
+        const off = hw - 0.85;
+        addCobweb(x + nx * webSide * off, by + h - 1.35, z + nz * webSide * off, rotY, 1.9, webSide > 0);
+      }
     };
 
     shafts.forEach((sh, sIdx) => {
@@ -656,43 +719,53 @@ export class WinterLand {
       const mx = (sh.ax + sh.bx) * 0.5;
       const mz = (sh.az + sh.bz) * 0.5;
       const rotY = Math.atan2(dx, dz);
+      const nx = Math.cos(rotY);
+      const nz = -Math.sin(rotY);
 
       // Floor strip
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(sh.w + 2, len + 6), floorMat);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(sh.w + 3, len + 8), floorMat);
       fl.rotation.x = -Math.PI / 2;
       fl.rotation.z = -rotY;
       fl.position.set(mx, by + 0.04, mz);
       fl.receiveShadow = true;
       this.staticGroup.add(fl);
 
-      // Rock ceiling slab
-      const ceil = new THREE.Mesh(new THREE.BoxGeometry(sh.w + 3.4, 2.2, len + 7), darkRockMat);
-      ceil.position.set(mx, by + sh.h + 1.0, mz);
+      // Solid rock ceiling slab (wider & longer so zero sky gaps show)
+      const ceil = new THREE.Mesh(new THREE.BoxGeometry(sh.w + 5.5, 2.8, len + 9), darkRockMat);
+      ceil.position.set(mx, by + sh.h + 1.2, mz);
       ceil.rotation.y = rotY;
       this.staticGroup.add(ceil);
 
-      // Timber support frames along the shaft + side rock walls (skip ends so junctions stay wide open)
-      const count = Math.max(2, Math.floor(len / 6.0));
+      // Continuous solid rock tunnel walls on both sides (fills every gap so tunnels feel enclosed!)
+      const wallLen = Math.max(4, len - 7.4);
+      [-1, 1].forEach(side => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(2.4, sh.h + 2.2, wallLen), darkRockMat);
+        wall.position.set(mx + nx * side * (sh.w / 2 + 1.15), by + sh.h * 0.5, mz + nz * side * (sh.w / 2 + 1.15));
+        wall.rotation.y = rotY;
+        this.staticGroup.add(wall);
+      });
+
+      // Timber support frames along the shaft + organic protruding rocks + crates + cobwebs
+      const count = Math.max(2, Math.floor(len / 5.5));
       for (let i = 1; i < count; i++) {
         const u = i / count;
         const fx = sh.ax + dx * u;
         const fz = sh.az + dz * u;
-        addTimberFrame(fx, fz, rotY, sh.w, sh.h, i % 2 === 1);
+        const webDir = (i + sIdx) % 2 === 0 ? (i % 4 === 0 ? 1 : -1) : 0;
+        addTimberFrame(fx, fz, rotY, sh.w, sh.h, i % 2 === 1, webDir);
 
-        // Rocky side walls along the shaft
-        const nx = Math.cos(rotY);
-        const nz = -Math.sin(rotY);
+        // Organic rock protrusions along the solid walls so they look natural & rugged
         [-1, 1].forEach(side => {
-          const wx = fx + nx * side * (sh.w / 2 + 1.4);
-          const wz = fz + nz * side * (sh.w / 2 + 1.4);
-          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), darkRockMat);
-          rock.scale.set(0.85, 1.4, 1.35);
+          const wx = fx + nx * side * (sh.w / 2 + 1.1);
+          const wz = fz + nz * side * (sh.w / 2 + 1.1);
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 0), darkRockMat);
+          rock.scale.set(0.8, 1.45, 1.35);
           rock.position.set(wx, by + sh.h * 0.45, wz);
           rock.rotation.y = rotY;
           this.staticGroup.add(rock);
         });
 
-        // Occasional abandoned crates/barrels tucked along the walls
+        // Occasional abandoned crates/barrels + cobweb tucked along the walls
         if ((i + sIdx) % 3 === 0) {
           const side = i % 2 === 0 ? 1 : -1;
           const cxCrate = fx + nx * side * (sh.w / 2 - 0.85);
@@ -701,9 +774,36 @@ export class WinterLand {
           crate.position.set(cxCrate, by + 0.48, czCrate);
           crate.rotation.y = rotY + 0.25;
           this.staticGroup.add(crate);
+          addCobweb(cxCrate, by + 1.35, czCrate, rotY + Math.PI / 2, 1.3, side > 0);
         }
       }
     });
+
+    // Seal outer corners & cavern back flanks so no gaps look out into the open snow
+    [
+      // Cavern back wall left & right of Main North Shaft entrance
+      { x: cx - 9.0, z: cz - 14.2, sx: 10.5, sy: 16, sz: 3.2 },
+      { x: cx + 9.2, z: cz - 14.2, sx: 10.0, sy: 16, sz: 3.2 },
+      // Outer corner rock plugs at all tunnel bends
+      { x: cx - 37.5, z: cz - 42, sx: 4.0, sy: 9.0, sz: 11.0 },
+      { x: cx - 32, z: cz - 36.8, sx: 11.0, sy: 9.0, sz: 3.6 },
+      { x: cx - 37.5, z: cz - 76, sx: 4.0, sy: 15.0, sz: 12.0 },
+      { x: cx - 32, z: cz - 81.5, sx: 12.0, sy: 15.0, sz: 4.0 },
+      { x: cx + 39.5, z: cz - 76, sx: 4.0, sy: 16.0, sz: 12.0 },
+      { x: cx + 34, z: cz - 81.5, sx: 12.0, sy: 16.0, sz: 4.0 },
+      { x: cx + 39.5, z: cz - 34, sx: 4.0, sy: 16.0, sz: 12.0 },
+      { x: cx, z: cz - 47.5, sx: 11.0, sy: 9.0, sz: 3.6 }
+    ].forEach(b => {
+      const plug = new THREE.Mesh(new THREE.BoxGeometry(b.sx, b.sy, b.sz), darkRockMat);
+      plug.position.set(b.x, by + b.sy * 0.5, b.z);
+      this.staticGroup.add(plug);
+    });
+
+    // Extra atmospheric cobwebs in the grand cavern upper corners
+    addCobweb(cx - 10.2, by + 6.5, cz + 11.5, 0.3, 2.8, false);
+    addCobweb(cx + 10.2, by + 6.5, cz + 11.5, -0.3, 2.8, true);
+    addCobweb(cx - 8.5, by + 5.0, cz - 10.5, 0.4, 2.5, false);
+    addCobweb(cx + 4.5, by + 5.2, cz - 12.2, 0.1, 2.4, true);
 
     // Warm mine junction lights so all tunnels are atmospheric & readable
     [
@@ -1043,42 +1143,66 @@ export class WinterLand {
     const by = FLOOR_Y;
 
     const specs = [
-      // Entrance cavern edges (Copper & Iron right away to discover!)
-      { x: cx - 7.8, z: cz + 4, type: 'copper' },
-      { x: cx - 8.2, z: cz - 3, type: 'iron' },
-      { x: cx + 7.5, z: cz + 5, type: 'copper' },
+      // Entrance cavern edges (rich Copper, Iron & first Gold right away!)
+      { x: cx - 9.5, z: cz + 7, type: 'copper' },
+      { x: cx - 9.8, z: cz + 2, type: 'iron' },
+      { x: cx - 9.5, z: cz - 4, type: 'copper' },
+      { x: cx - 8.8, z: cz - 9, type: 'iron' },
+      { x: cx + 9.2, z: cz + 7, type: 'copper' },
+      { x: cx + 9.6, z: cz + 2, type: 'gold' },
       // Main North Shaft
-      { x: cx - 3.0, z: cz - 18, type: 'copper' },
-      { x: cx + 3.0, z: cz - 24, type: 'iron' },
-      { x: cx - 3.0, z: cz - 32, type: 'copper' },
-      { x: cx + 3.0, z: cz - 36, type: 'iron' },
-      // West Shaft (Copper gallery)
-      { x: cx - 10, z: cz - 39.2, type: 'copper' },
-      { x: cx - 17, z: cz - 44.8, type: 'copper' },
+      { x: cx - 3.1, z: cz - 15, type: 'copper' },
+      { x: cx + 3.1, z: cz - 19, type: 'iron' },
+      { x: cx - 3.1, z: cz - 23, type: 'iron' },
+      { x: cx + 3.1, z: cz - 27, type: 'copper' },
+      { x: cx - 3.1, z: cz - 31, type: 'copper' },
+      { x: cx + 3.1, z: cz - 35, type: 'iron' },
+      { x: cx - 3.1, z: cz - 38, type: 'gold' },
+      // West Shaft (Copper & Iron gallery)
+      { x: cx - 8, z: cz - 39.2, type: 'copper' },
+      { x: cx - 12, z: cz - 44.8, type: 'iron' },
+      { x: cx - 16, z: cz - 39.2, type: 'copper' },
+      { x: cx - 20, z: cz - 44.8, type: 'copper' },
       { x: cx - 24, z: cz - 39.2, type: 'iron' },
       { x: cx - 28, z: cz - 44.8, type: 'copper' },
-      // Deep Northwest Shaft (Iron gallery)
-      { x: cx - 32.8, z: cz - 52, type: 'iron' },
-      { x: cx - 27.2, z: cz - 58, type: 'iron' },
-      { x: cx - 32.8, z: cz - 65, type: 'iron' },
-      { x: cx - 27.2, z: cz - 70, type: 'gold' },
-      // Deep North Gold Shaft (Rich Gold veins!)
-      { x: cx - 18, z: cz - 74.8, type: 'gold' },
-      { x: cx - 8, z: cz - 69.2, type: 'gold' },
-      { x: cx + 2, z: cz - 74.8, type: 'gold' },
-      { x: cx + 12, z: cz - 69.2, type: 'gold' },
-      { x: cx + 22, z: cz - 74.8, type: 'gold' },
-      // East Shaft (Gold & Iron)
-      { x: cx + 32.8, z: cz - 62, type: 'gold' },
-      { x: cx + 27.2, z: cz - 54, type: 'iron' },
-      { x: cx + 32.8, z: cz - 46, type: 'gold' },
+      { x: cx - 31, z: cz - 39.2, type: 'gold' },
+      // Deep Northwest Shaft (Rich Iron gallery)
+      { x: cx - 34.8, z: cz - 48, type: 'iron' },
+      { x: cx - 29.2, z: cz - 52, type: 'copper' },
+      { x: cx - 34.8, z: cz - 56, type: 'iron' },
+      { x: cx - 29.2, z: cz - 60, type: 'iron' },
+      { x: cx - 34.8, z: cz - 64, type: 'iron' },
+      { x: cx - 29.2, z: cz - 68, type: 'gold' },
+      { x: cx - 34.8, z: cz - 72, type: 'iron' },
+      // Deep North Gold Shaft (Treasure Gold veins!)
+      { x: cx - 24, z: cz - 78.8, type: 'gold' },
+      { x: cx - 18, z: cz - 73.0, type: 'iron' },
+      { x: cx - 12, z: cz - 78.8, type: 'gold' },
+      { x: cx - 6, z: cz - 73.0, type: 'gold' },
+      { x: cx, z: cz - 78.8, type: 'gold' },
+      { x: cx + 6, z: cz - 73.0, type: 'iron' },
+      { x: cx + 12, z: cz - 78.8, type: 'gold' },
+      { x: cx + 18, z: cz - 73.0, type: 'gold' },
+      { x: cx + 24, z: cz - 78.8, type: 'gold' },
+      { x: cx + 29, z: cz - 73.0, type: 'gold' },
+      // East Shaft (Gold, Iron & Copper)
+      { x: cx + 36.8, z: cz - 68, type: 'gold' },
+      { x: cx + 31.2, z: cz - 62, type: 'iron' },
+      { x: cx + 36.8, z: cz - 56, type: 'gold' },
+      { x: cx + 31.2, z: cz - 50, type: 'copper' },
+      { x: cx + 36.8, z: cz - 44, type: 'gold' },
+      { x: cx + 31.2, z: cz - 38, type: 'iron' },
       // Cross tunnel
-      { x: cx + 10, z: cz - 39.5, type: 'iron' },
-      { x: cx + 20, z: cz - 44.5, type: 'copper' },
+      { x: cx + 7, z: cz - 39.4, type: 'copper' },
+      { x: cx + 13, z: cz - 44.6, type: 'iron' },
+      { x: cx + 19, z: cz - 39.4, type: 'gold' },
+      { x: cx + 25, z: cz - 44.6, type: 'copper' },
       // Return Shaft
-      { x: cx + 24, z: cz - 26, type: 'iron' },
-      { x: cx + 18, z: cz - 18, type: 'copper' },
-      { x: cx + 12, z: cz - 12, type: 'gold' }
+      { x: cx + 28, z: cz - 29, type: 'iron' },
+      { x: cx + 24, z: cz - 23, type: 'gold' },
+      { x: cx + 20, z: cz - 18, type: 'copper' },
+      { x: cx + 16, z: cz - 13, type: 'iron' },
+      { x: cx + 12, z: cz - 9, type: 'gold' }
     ];
 
     const stoneMat = new THREE.MeshLambertMaterial({ color: 0x475569, flatShading: true });
