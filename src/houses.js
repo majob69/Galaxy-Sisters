@@ -215,7 +215,9 @@ export class Houses {
   buildFromView() {
     const v = this.view;
     if (v.built) this.buildOwnHouse(true);
-    Object.keys(v.structures).forEach(k => this.placeStructure(this.plots[k], v.structures[k]));
+    Object.keys(v.structures).forEach(k => {
+      if (this.plots[k]) this.placeStructure(this.plots[k], v.structures[k]);
+    });
     v.furniture.forEach(f => this.spawnFurniture(f));
   }
 

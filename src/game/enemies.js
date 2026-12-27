@@ -154,28 +154,6 @@ export const enemyMethods = {
     }
     return; // Kleine Nachtlichter / Wisps entfernt
   },
-      }
-
-      const hunt = !this.isPlayerInvisible && !this.isDowned && d < 32;
-      if (hunt) {
-        const dir = new THREE.Vector3().subVectors(pp, w.position).setY(0).normalize();
-        w.position.addScaledVector(dir, WISP_SPEED * delta);
-      } else {
-        w.position.x += Math.cos(t * 0.7 + u.phase) * delta * 1.2;
-        w.position.z += Math.sin(t * 0.6 + u.phase) * delta * 1.2;
-      }
-      const floorY = this.getTerrainHeight(w.position.x, w.position.z);
-      const wantY = Math.max(floorY, pp.y) + 1.5 + Math.sin(t * 2.4 + u.phase) * 0.35;
-      w.position.y += (wantY - w.position.y) * Math.min(1, delta * 3);
-      w.userData.halo.scale.setScalar(2.6 + Math.sin(t * 6 + u.phase) * 0.35);
-
-      if (hunt && d < 1.4) {
-        this.damagePlayer(WISP_DAMAGE);
-        this.fx.burst(w.position.clone(), [new THREE.Color(1.3, 0.4, 2.4)], 16, { speed: 2.5, up: 0.5, size: 0.3 });
-        this.removeWisp(i);
-      }
-    }
-  },
 
   spawnWisp() {
     const pp = this.playerGroup.position;

@@ -77,25 +77,29 @@ export class QuestSystem {
 
   progress(questId) {
     const def = QUEST_DEFS.find(q => q.id === questId);
+    if (!def) return 0;
     const n = Object.keys(this.state.items).filter(k => k.startsWith(questId + ':')).length;
     return Math.min(def.total, n);
   }
 
   // Count something that already happened (older save games) without fanfare
   markQuiet(questId, itemId) {
+    const def = QUEST_DEFS.find(q => q.id === questId);
+    if (!def) return;
     const key = `${questId}:${itemId}`;
     if (this.state.items[key]) return;
     this.state.items[key] = true;
-    if (this.progress(questId) >= QUEST_DEFS.find(q => q.id === questId).total) this.state.done[questId] = true;
+    if (this.progress(questId) >= def.total) this.state.done[questId] = true;
     this.save();
     this.dirtyUI = true;
   }
 
   mark(questId, itemId, label) {
+    const def = QUEST_DEFS.find(q => q.id === questId);
+    if (!def) return false;
     const key = `${questId}:${itemId}`;
     if (this.state.items[key]) return false;
     this.state.items[key] = true;
-    const def = QUEST_DEFS.find(q => q.id === questId);
     const n = this.progress(questId);
     if (this.onCollect) this.onCollect(`${def.icon} ${label} (${n}/${def.total})`);
     if (n >= def.total && !this.state.done[questId]) {
