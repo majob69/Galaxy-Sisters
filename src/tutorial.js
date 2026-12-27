@@ -9,7 +9,7 @@
 //  - Easy exit portal & button back to the main menu / normal game
 // ==========================================
 import * as THREE from 'three';
-import { addAnimeFace, blinkFace } from './characters.js';
+import { ChibiRig, addAnimeFace, blinkFace } from './characters.js';
 import { createSoftSpriteTexture } from './water.js';
 import { sfx } from './game/shared.js';
 
@@ -59,11 +59,94 @@ export class TutorialIsland {
     this.pads = [];
     this.dummy = null;
     this.dummyState = { alive: true, hits: 0, maxHits: 2, hitFlash: 0 };
+    this.guideRig = null;
+    this.guideGroup = null;
+    this.guideTalkTimer = 0;
 
     this.buildIsland();
+    this.buildGuideSister();
     this.buildBannerUI();
     this.wireMainMenuButton();
     game.scene.add(this.root);
+  }
+
+  // ---------- Adorable Small White Animated Guide Sister ("✨ Sternen-Fee Nova") ----------
+  buildGuideSister() {
+    const { x: cx, z: cz, y: fy } = TUTORIAL;
+    const grp = new THREE.Group();
+    grp.position.set(cx + 2.6, fy + 0.15, cz + 6.5);
+    grp.scale.setScalar(0.82); // Cute, slightly smaller than the Galaxy Sisters!
+
+    const rig = new ChibiRig();
+    // Style her in pure luminous pearl-white & soft starlight gold!
+    if (rig.mats) {
+      if (rig.mats.hair) { rig.mats.hair.color.setHex(0xffffff); rig.mats.hair.emissive.setHex(0xd8c8ff); rig.mats.hair.emissiveIntensity = 0.25; }
+      if (rig.mats.dress) { rig.mats.dress.color.setHex(0xfff9ff); rig.mats.dress.emissive.setHex(0xffe6f4); rig.mats.dress.emissiveIntensity = 0.2; }
+      if (rig.mats.bodice) { rig.mats.bodice.color.setHex(0xffffff); }
+      if (rig.mats.trim) { rig.mats.trim.color.setHex(0xffd166); }
+      if (rig.mats.shoe) { rig.mats.shoe.color.setHex(0xffe6f4); }
+    }
+    grp.add(rig.group);
+
+    // Floating golden star halo above her head + soft fairy glow
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.04, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffe066 })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 2.05;
+    grp.add(halo);
+    const glow = new THREE.PointLight(0xfff0ff, 1.4, 10);
+    glow.position.y = 1.4;
+    grp.add(glow);
+
+    const gSign = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeTutorialSignTex('✨ Sternen-Fee Nova', 'Drücke F für Tipps & Bosse!'),
+      transparent: true,
+      depthWrite: false
+    }));
+    gSign.scale.set(3.6, 0.9, 1);
+    gSign.position.set(0, 2.75, 0);
+    grp.add(gSign);
+
+    this.root.add(grp);
+    this.guideGroup = grp;
+    this.guideRig = rig;
+    this.guideHalo = halo;
+  }
+
+  // Friendly German voice narration using Web Speech API (with safe cleanup)
+  speak(text) {
+    this.guideTalkTimer = Math.max(2.5, Math.min(12, text.length * 0.065));
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'de-DE';
+      u.rate = 1.02;
+      u.pitch = 1.12;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const deVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('de'));
+      if (deVoice) u.voice = deVoice;
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* speech unavailable */ }
+  }
+
+  stopSpeech() {
+    try { if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+
+  explainBosses() {
+    const story =
+      'Im großen Abenteuer erwarten dich vier starke Bosse! ' +
+      'Als Erstes wartet Vortox im Himmelsgebirge, der wirbelnde Klauenwächter. ' +
+      'Danach triffst du im Schneeland auf Glaciel, den großen Eisgolem – zerschlage zuerst seine drei Frostkristalle! ' +
+      'Im leuchtenden Zauberwald erwartet dich Morvanta, die mit ihrem Sternenkristall das Portal öffnet. ' +
+      'Und ganz am Ende wartet im prächtigen Sternenschloss das große Finale gegen Umbra, die Sternenfresserin!';
+    if (this.titleEl) this.titleEl.textContent = '✨ Nova erklärt die 4 Bosse!';
+    if (this.descEl) this.descEl.textContent = '1. 👾 Vortox · 2. ❄️ Eisgolem Glaciel · 3. 🦋 Morvanta · 4. 🌑 Umbra im Sternenschloss!';
+    this.speak(story);
+    this.game.showToast('✨ Nova erklärt dir alle 4 Bosse: Vortox → Eisgolem Glaciel → Morvanta → Umbra!', 7000);
   }
 
   // ---------- Build the richly detailed floating practice island ----------
@@ -271,13 +354,16 @@ export class TutorialIsland {
     bar.innerHTML =
       '<div class="boss-title" id="tut-title">🎓 TUTORIAL – ÜBUNGSINSEL</div>' +
       '<div class="boss-subtitle" id="tut-desc" style="font-size:0.95rem; margin-top:4px;"></div>' +
-      '<div style="margin-top:8px; display:flex; gap:8px; justify-content:center;">' +
+      '<div style="margin-top:8px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">' +
+      '<button id="btn-tut-bosses" class="sister-btn clickable" type="button" style="font-size:0.8rem; padding:5px 12px;">📖 Bosse erklären</button>' +
       '<button id="btn-tut-exit" class="sister-btn clickable" type="button" style="font-size:0.8rem; padding:5px 12px;">🚀 Tutorial beenden &amp; ins Spiel</button>' +
       '</div>';
     (document.getElementById('ui-overlay') || document.body).appendChild(bar);
     this.banner = bar;
     this.titleEl = bar.querySelector('#tut-title');
     this.descEl = bar.querySelector('#tut-desc');
+    const bossBtn = bar.querySelector('#btn-tut-bosses');
+    if (bossBtn) bossBtn.addEventListener('click', () => { this.explainBosses(); bossBtn.blur(); });
     const exitBtn = bar.querySelector('#btn-tut-exit');
     if (exitBtn) exitBtn.addEventListener('click', () => { this.exitToGame(); exitBtn.blur(); });
   }
@@ -312,11 +398,13 @@ export class TutorialIsland {
     g.prevPlayerPos = g.playerGroup.position.clone();
     g.controls.target.set(sx, sy + 1.6, sz);
     g.controls.update();
-    g.showToast('🎓 Willkommen auf der Tutorial-Insel! Probiere alles in Ruhe aus.', 4500);
+    g.showToast('🎓 Willkommen auf der Tutorial-Insel! Sternen-Fee Nova erklärt dir alles.', 4500);
+    this.speak('Hallo und willkommen bei Galaxy Sisters! Ich bin Nova und erkläre dir alles. Laufe zuerst mit W, A, S, D oder dem Joystick links in den grünen Zielring!');
   }
 
   exitToGame() {
     const g = this.game;
+    this.stopSpeech();
     this.active = false;
     this.root.visible = false;
     this.banner.classList.remove('visible');
@@ -355,6 +443,15 @@ export class TutorialIsland {
     this.updateBannerText();
     sfx.collect();
     this.game.fx.burst(this.game.playerGroup.position.clone().add(new THREE.Vector3(0, 1.4, 0)), [new THREE.Color(2.6, 2.1, 0.8), new THREE.Color(2.4, 1.0, 2.2)], 45, { speed: 5, up: 3, size: 0.35, gravity: 2 });
+    if (next === 1) {
+      this.speak('Super! Jetzt üben wir das Springen. Drücke die Leertaste oder den Sprungknopf rechts, um über die fünf leichten schwebenden Platten bis zum goldenen Stern zu hüpfen!');
+    } else if (next === 2) {
+      this.speak('Klasse gesprungen! Mit den Tasten eins bis vier wechselst du zwischen den vier Schwestern Luna, Stella, Sol und Planeta. Teste jetzt eine deiner magischen Kräfte mit E oder R!');
+    } else if (next === 3) {
+      this.speak('Wunderbar! Jetzt siehst du rechts den kleinen Mini-Boss. Triff ihn einfach zweimal mit deinen Kräften, zum Beispiel mit E!');
+    } else if (next === 4) {
+      setTimeout(() => { if (this.active) this.explainBosses(); }, 900);
+    }
   }
 
   onAbilityCast() {
@@ -398,6 +495,10 @@ export class TutorialIsland {
   getInteraction() {
     if (!this.active) return null;
     const pp = this.game.playerGroup.position;
+    if (this.guideGroup) {
+      const dg = Math.hypot(pp.x - this.guideGroup.position.x, pp.z - this.guideGroup.position.z);
+      if (dg < 3.6) return { dist: dg, label: '✨ Mit Nova sprechen (Bosse & Tipps)', action: () => this.explainBosses() };
+    }
     const de = Math.hypot(pp.x - this.exitPos.x, pp.z - this.exitPos.z);
     if (de < 3.6) return { dist: de, label: '🚀 Ins Abenteuer starten', action: () => this.exitToGame() };
     if (this.dummy && !this.dummyState.alive) {
@@ -455,6 +556,22 @@ export class TutorialIsland {
         this.dummy.scale.set(s, 2 - s, s);
       } else {
         this.dummy.scale.setScalar(1);
+      }
+    }
+
+    // Animate adorable white Guide Sister Nova floating gently, turning toward you & waving while speaking!
+    if (this.guideGroup && this.guideRig) {
+      const targetPos = new THREE.Vector3(pp.x + 2.6, Math.max(TUTORIAL.y + 0.25, pp.y + 0.35), pp.z - 2.2);
+      this.guideGroup.position.lerp(targetPos, Math.min(1, delta * 1.4));
+      this.guideGroup.position.y += Math.sin(t * 2.6) * 0.012;
+      this.guideGroup.rotation.y = Math.atan2(pp.x - this.guideGroup.position.x, pp.z - this.guideGroup.position.z);
+      this.guideRig.update(delta, { moving: false, grounded: false, swimming: false, velY: 0, downed: false });
+      if (this.guideHalo) this.guideHalo.rotation.z = t * 1.4;
+      if (this.guideTalkTimer > 0) {
+        this.guideTalkTimer = Math.max(0, this.guideTalkTimer - delta);
+        if (this.guideRig.arms && this.guideRig.arms[1]) {
+          this.guideRig.arms[1].rotation.set(-1.9, 0, -0.45 + Math.sin(t * 10) * 0.35);
+        }
       }
     }
 
