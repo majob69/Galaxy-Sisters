@@ -105,10 +105,17 @@ export class Inventory {
           if (ITEMS[k] && n > 0) items[k] = Math.min(999, n);
         });
         const recipes = Array.isArray(p.recipes) ? p.recipes.filter(id => FOOD_RECIPES.some(r => r.out === id)) : [];
-        return { items, coins: Math.max(0, Math.min(1e6, Math.floor(Number(p.coins) || 0))), recipes };
+        let coins = Math.max(0, Math.min(1e6, Math.floor(Number(p.coins) || 0)));
+        const starter1000 = !!p.starter1000;
+        if (!starter1000) coins = Math.min(1e6, coins + 1000);
+        const state = { items, coins, recipes, starter1000: true };
+        if (!starter1000) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+        }
+        return state;
       }
     } catch (e) { /* storage unavailable */ }
-    return { items: {}, coins: 0, recipes: [] };
+    return { items: {}, coins: 1000, recipes: [], starter1000: true };
   }
 
   save() {
