@@ -38,7 +38,7 @@ export const worldTerrainMethods = {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.05;
-    this.controls.minDistance = 4.5;
+    this.controls.minDistance = 2.4;
     this.controls.maxDistance = 30;
     // The camera always follows the player, so panning is pointless; on touch:
     // one finger turns the view, two fingers pinch to zoom

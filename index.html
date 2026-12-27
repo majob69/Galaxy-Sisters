@@ -277,8 +277,13 @@
     <div id="coop-panel" class="coop-panel clickable"></div>
 
     <!-- Roblox On-Screen Touch Controls (Works on Mobile & Desktop Mouse) -->
-    <!-- 1. Left: Virtual Joystick Run Field (Lauf-Feld) -->
+    <!-- 1. Left: Camera Zoom Control & Virtual Joystick Run Field (Lauf-Feld) -->
     <div id="roblox-joystick-container" class="roblox-joystick-container clickable">
+      <div id="camera-zoom-control" class="camera-zoom-control clickable" title="Kamera-Zoom">
+        <button id="btn-zoom-out" class="zoom-btn clickable" type="button" aria-label="Herauszoomen">−</button>
+        <input id="zoom-slider" class="zoom-slider clickable" type="range" min="0" max="100" value="55" aria-label="Kamera-Zoom">
+        <button id="btn-zoom-in" class="zoom-btn clickable" type="button" aria-label="Heranzoomen">+</button>
+      </div>
       <div id="joystick-base" class="joystick-base">
         <div id="joystick-thumb" class="joystick-thumb"></div>
       </div>

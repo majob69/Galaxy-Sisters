@@ -490,6 +490,58 @@ export const uiMethods = {
       });
       window.addEventListener('mouseup', endJoy);
     }
+
+    // Camera Zoom control right above the joystick (- / slider / +)
+    const zoomSlider = document.getElementById('zoom-slider');
+    const btnZoomIn = document.getElementById('btn-zoom-in');
+    const btnZoomOut = document.getElementById('btn-zoom-out');
+    const minD = 2.4;
+    const maxD = 26.0;
+    const applyZoomDist = (dist) => {
+      const clamped = Math.max(minD, Math.min(maxD, dist));
+      const target = this.controls.target;
+      const offset = this.camera.position.clone().sub(target);
+      if (offset.lengthSq() < 0.001) offset.set(0, 2, 1);
+      offset.setLength(clamped);
+      this.camera.position.copy(target).add(offset);
+      if (this.cameraDesired) this.cameraDesired.copy(this.camera.position);
+      this.controls.update();
+      if (zoomSlider) {
+        zoomSlider.value = String(Math.round(((maxD - clamped) / (maxD - minD)) * 100));
+      }
+    };
+    const syncZoomSlider = () => {
+      if (!zoomSlider || !this.controls) return;
+      const cur = this.camera.position.distanceTo(this.controls.target);
+      const pct = Math.max(0, Math.min(100, Math.round(((maxD - cur) / (maxD - minD)) * 100)));
+      zoomSlider.value = String(pct);
+    };
+    if (zoomSlider) {
+      zoomSlider.addEventListener('input', (e) => {
+        e.stopPropagation();
+        const pct = Number(zoomSlider.value) / 100;
+        applyZoomDist(maxD - pct * (maxD - minD));
+      });
+      zoomSlider.addEventListener('pointerdown', (e) => e.stopPropagation());
+    }
+    if (btnZoomIn) {
+      btnZoomIn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyZoomDist(this.camera.position.distanceTo(this.controls.target) - 2.2);
+        btnZoomIn.blur();
+      });
+    }
+    if (btnZoomOut) {
+      btnZoomOut.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyZoomDist(this.camera.position.distanceTo(this.controls.target) + 2.2);
+        btnZoomOut.blur();
+      });
+    }
+    if (this.controls) {
+      this.controls.addEventListener('change', syncZoomSlider);
+      syncZoomSlider();
+    }
   },
 
 

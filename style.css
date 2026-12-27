@@ -731,6 +731,47 @@ button:focus, .clickable:focus {
   touch-action: none;
 }
 
+.camera-zoom-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  background: rgba(24, 14, 46, 0.72);
+  border: 1.5px solid rgba(255, 179, 224, 0.45);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.zoom-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 210, 238, 0.55);
+  background: rgba(157, 78, 221, 0.55);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.zoom-btn:hover,
+.zoom-btn:active {
+  background: rgba(255, 111, 174, 0.85);
+}
+
+.zoom-slider {
+  width: 82px;
+  accent-color: #ff70a6;
+  cursor: pointer;
+}
+
 .joystick-base {
   width: 120px;
   height: 120px;
