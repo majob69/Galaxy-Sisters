@@ -377,6 +377,14 @@ export class Morvanta {
     this.cocoon.add(this.cocoonLight);
     g.scene.add(this.cocoon);
 
+    // Expanding glowing light sphere for the dramatic transformation light moment!
+    this.awakenOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 20, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfff0ff, transparent: true, opacity: 0, depthWrite: false })
+    );
+    this.awakenOrb.visible = false;
+    g.scene.add(this.awakenOrb);
+
     g.scene.add(this.group);
     this.hitPoint = new THREE.Vector3();
   }
@@ -561,7 +569,24 @@ export class Morvanta {
     }
     if (d.st === 'awaken') {
       d.awake = true;
-      if (d.timer > 3.2) this.setState('hover');
+      const baseY = this.groundAt(this.center.x, this.center.z);
+      if (d.timer < 1.8) {
+        // Cocoon rises smoothly into the air
+        const u = d.timer / 1.8;
+        const ease = u * u * (3 - 2 * u);
+        this.pos.set(this.center.x, baseY + 4.2 + ease * 6.3, this.center.z);
+      } else if (d.timer < 4.8) {
+        // Hover high in the air while light fades and wings unfold one side at a time
+        this.pos.set(this.center.x, baseY + 10.5, this.center.z);
+      } else {
+        // Descend gracefully into combat hover height
+        const du = Math.min(1, (d.timer - 4.8) / 1.0);
+        const ease = du * du * (3 - 2 * du);
+        this.pos.set(this.center.x, baseY + 10.5 - ease * (10.5 - HOVER_H), this.center.z);
+      }
+      const focus = this.nearestCandidate();
+      if (focus) this.faceTo(focus.pos.x, focus.pos.z);
+      if (d.timer > 5.8) this.setState('hover');
       return;
     }
 
@@ -811,13 +836,76 @@ export class Morvanta {
   // ---------- Presentation ----------
   applyVisual(delta) {
     const d = this.d;
-    const t = this.game.clock.elapsedTime;
+    const g = this.game;
+    const t = g.clock.elapsedTime;
     const asleep = !d.awake || d.st === 'sleep';
-    this.cocoon.visible = d.alive && (asleep || d.st === 'awaken');
-    this.group.visible = d.alive && !asleep;
-    this.cocoonLight.intensity = 0.7 + Math.sin(t * 3) * 0.3;
-    this.cocoon.position.set(this.center.x, this.groundAt(this.center.x, this.center.z) + 4.2 + Math.sin(t * 1.2) * 0.15, this.center.z);
-    this.cocoon.rotation.y += delta * 0.4;
+    const awakening = d.alive && d.st === 'awaken';
+    const awT = awakening ? d.timer : 0;
+
+    // During awakening: cocoon rises (0..1.8s), bursts into a bright light moment (1.8s), then Morvanta appears!
+    this.cocoon.visible = d.alive && (asleep || (awakening && awT < 1.85));
+    this.group.visible = d.alive && (!asleep && (!awakening || awT >= 1.82));
+
+    if (awakening && awT < 1.85) {
+      const u = Math.min(1, awT / 1.8);
+      const ease = u * u * (3 - 2 * u);
+      const wobble = Math.sin(awT * 28) * 0.14 * u;
+      this.cocoon.position.set(
+        this.center.x + wobble,
+        this.groundAt(this.center.x, this.center.z) + 4.2 + ease * 6.3,
+        this.center.z + Math.cos(awT * 24) * 0.14 * u
+      );
+      this.cocoon.rotation.y += delta * (0.8 + u * 6.5);
+      this.cocoon.scale.setScalar(1 + u * 0.25);
+      this.cocoonLight.intensity = 1.2 + u * 6.0;
+    } else {
+      this.cocoon.scale.setScalar(1);
+      this.cocoonLight.intensity = 0.7 + Math.sin(t * 3) * 0.3;
+      this.cocoon.position.set(this.center.x, this.groundAt(this.center.x, this.center.z) + 4.2 + Math.sin(t * 1.2) * 0.15, this.center.z);
+      this.cocoon.rotation.y += delta * 0.4;
+    }
+
+    // Dramatic Light Moment & Sequential Wing Unfold triggers during awakening
+    if (awakening) {
+      if (awT >= 1.8 && !this._awFlash) {
+        this._awFlash = true;
+        g.fx.flash(this.pos.clone(), new THREE.Color(2.8, 2.2, 3.0), 14, 0.9);
+        g.fx.ringWave(this.pos.clone(), new THREE.Color(2.4, 1.4, 2.8), 16, 1.0);
+        g.fx.burst(this.pos.clone(), [new THREE.Color(2.6, 1.2, 2.8), new THREE.Color(2.8, 2.2, 0.9), new THREE.Color(2.6, 2.4, 2.8)], 110, { speed: 9, up: 3, size: 0.55, life: 1.3, gravity: 1.5 });
+        sfx.magicSkill(3);
+      }
+      if (awT >= 2.35 && !this._awWingL) {
+        this._awWingL = true;
+        g.fx.burst(this.pos.clone().add(new THREE.Vector3(-2.4, 0.5, 0)), [new THREE.Color(1.8, 0.8, 2.8), new THREE.Color(2.6, 2.0, 0.8)], 35, { speed: 4.5, up: 1.5, size: 0.38, gravity: 1 });
+        sfx.collect();
+      }
+      if (awT >= 3.55 && !this._awWingR) {
+        this._awWingR = true;
+        g.fx.burst(this.pos.clone().add(new THREE.Vector3(2.4, 0.5, 0)), [new THREE.Color(2.6, 0.9, 2.2), new THREE.Color(2.6, 2.0, 0.8)], 35, { speed: 4.5, up: 1.5, size: 0.38, gravity: 1 });
+        sfx.collect();
+      }
+      if (awT >= 4.75 && !this._awRoar) {
+        this._awRoar = true;
+        g.fx.ringWave(this.pos.clone(), new THREE.Color(2.6, 1.8, 0.8), 14, 0.9);
+        sfx.victory();
+      }
+      // Glowing light orb expanding & fading around Morvanta at the light moment (1.65s .. 2.55s)
+      if (this.awakenOrb) {
+        const showOrb = awT >= 1.55 && awT < 2.6;
+        this.awakenOrb.visible = showOrb;
+        if (showOrb) {
+          this.awakenOrb.position.copy(this.pos);
+          const ou = (awT - 1.55) / 1.05;
+          const peak = Math.sin(ou * Math.PI);
+          this.awakenOrb.scale.setScalar(1.4 + ou * 7.5);
+          this.awakenOrb.material.opacity = peak * 0.88;
+        }
+      }
+    } else {
+      this._awFlash = this._awWingL = this._awWingR = this._awRoar = false;
+      if (this.awakenOrb) this.awakenOrb.visible = false;
+    }
+
     this.runeMat.opacity = 0.55 + Math.sin(t * 1.5) * 0.15;
     // the clearing (and everything on it) is only drawn while you are in the forest
     const here = inForestArea(this.game.camera.position.x);
@@ -825,6 +913,7 @@ export class Morvanta {
     if (!here) {
       this.cocoon.visible = false;
       this.group.visible = false;
+      if (this.awakenOrb) this.awakenOrb.visible = false;
     } else {
       this.outerRune.rotation.z -= delta * 0.12;
       const floorY = this.groundAt(this.center.x, this.center.z);
@@ -849,10 +938,27 @@ export class Morvanta {
     if (d.alive && d.awake) {
       const flapRate = d.st === 'dizzy' || d.pet > 0 ? 1.5 : d.st === 'swoop' ? 14 : d.st === 'dust' ? 7 : 9;
       const droop = d.st === 'dizzy' ? 0.7 : 0;
+      const easeOut = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+
       this.wings.forEach((w, i) => {
         const side = w.userData.side;
-        const flap = d.pet > 0 ? 0.1 : Math.sin(t * flapRate + (i > 1 ? 0.4 : 0)) * 0.6;
-        w.rotation.z = side * (0.25 - droop + flap);
+        if (awakening) {
+          // Sequential dramatic wing-unfold: LEFT wings open first (2.35..3.55s), then RIGHT wings (3.55..4.75s)!
+          if (awT < 4.75) {
+            const openAmt = side < 0
+              ? easeOut((awT - 2.35) / 1.15)
+              : easeOut((awT - 3.55) / 1.15);
+            // Folded tightly at -1.25 -> gracefully unfurled to +0.28!
+            w.rotation.z = side * (-1.25 + openAmt * 1.53);
+          } else {
+            // Proud first majestic wingbeat!
+            const beat = Math.sin((awT - 4.75) * 6.5 + (i > 1 ? 0.35 : 0)) * 0.55;
+            w.rotation.z = side * (0.28 + beat);
+          }
+        } else {
+          const flap = d.pet > 0 ? 0.1 : Math.sin(t * flapRate + (i > 1 ? 0.4 : 0)) * 0.6;
+          w.rotation.z = side * (0.25 - droop + flap);
+        }
       });
       this.antennae.forEach((a, i) => {
         a.rotation.x = Math.sin(t * 2 + i) * 0.12;
