@@ -609,22 +609,107 @@ export class EnchantedForest {
       g.controls.update();
 
       if (u >= 1) {
-        // Touchdown in the Zauberwald!
+        // Touchdown in the Zauberwald -> transition directly into Part 3 (walk in & look around)!
         g.scene.remove(cs.streaks);
         this.setSpiralEyes(false);
         pp.set(cs.landX, cs.landY + 0.05, cs.landZ);
         g.playerGroup.rotation.set(0, Math.PI, 0);
         g.playerVelY = 0;
-        g.camera.position.set(cs.landX, cs.landY + 5.5, cs.landZ + 10);
-        if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
-        g.prevPlayerPos = pp.clone();
-        g.controls.target.set(cs.landX, cs.landY + 1.6, cs.landZ);
-        g.controls.update();
         g.fx.burst(pp.clone().add(new THREE.Vector3(0, 0.6, 0)), [new THREE.Color(1.6, 0.8, 2.6), new THREE.Color(2.4, 1.4, 2.2)], 65, { speed: 6, up: 4, size: 0.45, gravity: 3 });
-        sfx.victory();
+        sfx.collect();
+        cs.phase = 'lookaround';
+        cs.t = 0;
+        cs.walkStart = pp.clone();
+        cs.walkEnd = new THREE.Vector3(cs.landX, forestHeight(cs.landX, cs.landZ - 5.5), cs.landZ - 5.5);
+        g.showToast('🌲 Du bist im Zauberwald gelandet …', 2600);
+      }
+      return;
+    }
+
+    if (cs.phase === 'lookaround') {
+      const dur = 2.6;
+      const u = Math.min(1, cs.t / dur);
+      // 0..0.55: sister walks curiously into the glowing forest; 0.55..1.0: stops & looks left, right, then spots the Arena!
+      if (u < 0.55) {
+        const wu = u / 0.55;
+        pp.lerpVectors(cs.walkStart, cs.walkEnd, wu);
+        pp.y = forestHeight(pp.x, pp.z) + 0.05;
+        g.playerGroup.rotation.set(0, Math.PI, 0);
+        g.playerIsMoving = true;
+      } else {
+        g.playerIsMoving = false;
+        const lu = (u - 0.55) / 0.45;
+        // Look left -> right -> turn toward Morvanta's Arena in the west!
+        const arenaAng = Math.atan2(FOREST_ARENA.x - pp.x, FOREST_ARENA.z - pp.z);
+        if (lu < 0.35) {
+          const a = lu / 0.35;
+          g.playerGroup.rotation.y = Math.PI + Math.sin(a * Math.PI) * 0.85;
+        } else if (lu < 0.7) {
+          const a = (lu - 0.35) / 0.35;
+          g.playerGroup.rotation.y = Math.PI - Math.sin(a * Math.PI) * 0.85;
+        } else {
+          const a = (lu - 0.7) / 0.3;
+          g.playerGroup.rotation.y = Math.PI + (arenaAng - Math.PI) * a;
+        }
+      }
+      // Close cinematic over-the-shoulder camera
+      g.camera.position.lerp(new THREE.Vector3(pp.x + 3.4, pp.y + 2.8, pp.z + 5.8), Math.min(1, delta * 4));
+      if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
+      g.prevPlayerPos = pp.clone();
+      g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.5, pp.z - 1.5), Math.min(1, delta * 5));
+      g.controls.update();
+
+      if (u >= 1) {
+        cs.phase = 'arena_pan';
+        cs.t = 0;
+        cs.camFrom = g.camera.position.clone();
+        cs.targetFrom = g.controls.target.clone();
+        cs.arenaY = forestHeight(FOREST_ARENA.x, FOREST_ARENA.z);
+        sfx.magicSkill(2);
+        g.showToast('🦋 Morvantas Lichtung – Die Zauberwald-Arena!', 3400);
+      }
+      return;
+    }
+
+    if (cs.phase === 'arena_pan') {
+      const dur = 3.2;
+      const u = Math.min(1, cs.t / dur);
+      const arenaCenter = new THREE.Vector3(FOREST_ARENA.x, cs.arenaY + 2.5, FOREST_ARENA.z);
+      const returnCam = new THREE.Vector3(pp.x, pp.y + 5.5, pp.z + 10);
+      const returnTarget = new THREE.Vector3(pp.x, pp.y + 1.6, pp.z);
+
+      if (u < 0.72) {
+        // Sweep dramatically over the glowing trees to showcase the Enchanted Forest Arena!
+        const su = u / 0.72;
+        const ease = su < 0.5 ? 2 * su * su : 1 - Math.pow(-2 * su + 2, 2) / 2;
+        const orbitAng = 0.4 + su * 1.15;
+        const arenaCam = new THREE.Vector3(
+          FOREST_ARENA.x + Math.sin(orbitAng) * 26,
+          cs.arenaY + 14.5,
+          FOREST_ARENA.z + Math.cos(orbitAng) * 26
+        );
+        g.camera.position.lerpVectors(cs.camFrom, arenaCam, Math.min(1, ease * 1.35));
+        g.controls.target.lerpVectors(cs.targetFrom, arenaCenter, Math.min(1, ease * 1.35));
+      } else {
+        // Glide smoothly back behind your sister
+        const ru = (u - 0.72) / 0.28;
+        const ease = ru * ru * (3 - 2 * ru);
+        g.camera.position.lerp(returnCam, Math.min(1, delta * 5 + ease * 0.25));
+        g.controls.target.lerp(returnTarget, Math.min(1, delta * 5 + ease * 0.25));
+      }
+      if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
+      g.prevPlayerPos = pp.clone();
+      g.controls.update();
+
+      if (u >= 1) {
+        g.camera.position.copy(returnCam);
+        if (g.cameraDesired) g.cameraDesired.copy(returnCam);
+        g.prevPlayerPos = pp.clone();
+        g.controls.target.copy(returnTarget);
+        g.controls.update();
+        g.playerIsMoving = false;
         this.cutscene = null;
         this.travelling = false;
-        g.showToast('🌲 Plumps! Willkommen im Zauberwald!', 4200);
       }
     }
   }
