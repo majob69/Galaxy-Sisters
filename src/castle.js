@@ -228,49 +228,122 @@ export class StarCastle {
       statics.add(m);
       return m;
     };
-    // the outer wall: a ring with a gate in the south
+    // the outer wall: taller, grander ring with golden battlements and a gate in the south
     const WALL_R = 34;
     const segs = 28;
     for (let i = 0; i < segs; i++) {
       const a = (i / segs) * Math.PI * 2;
-      if (Math.abs(wrap(a - Math.PI / 2)) < 0.16) continue; // gate
+      if (Math.abs(wrap(a - Math.PI / 2)) < 0.17) continue; // gate
       const x = Math.cos(a) * WALL_R;
       const z = Math.sin(a) * WALL_R;
-      const len = (2 * Math.PI * WALL_R) / segs + 0.2;
-      add(new THREE.BoxGeometry(len, 5, 1.4), wallMat, x, CASTLE.y + 2.5, z, -a + Math.PI / 2);
-      for (let k = -1; k <= 1; k += 2) add(new THREE.BoxGeometry(0.9, 0.9, 1.5), trim, x + Math.cos(a + Math.PI / 2) * k * len * 0.25, CASTLE.y + 5.4, z + Math.sin(a + Math.PI / 2) * k * len * 0.25, -a + Math.PI / 2);
-      g.colliders.push({ type: 'cylinder', x: CASTLE.x + x, z: CASTLE.z + z, radius: len / 2 + 0.2, minY: CASTLE.y - 2, maxY: CASTLE.y + 5 });
+      const len = (2 * Math.PI * WALL_R) / segs + 0.25;
+      add(new THREE.BoxGeometry(len, 6.4, 1.6), wallMat, x, CASTLE.y + 3.2, z, -a + Math.PI / 2);
+      add(new THREE.BoxGeometry(len + 0.1, 0.35, 1.85), trim, x, CASTLE.y + 6.4, z, -a + Math.PI / 2);
+      for (let k = -1; k <= 1; k += 2) add(new THREE.BoxGeometry(0.95, 1.0, 1.7), trim, x + Math.cos(a + Math.PI / 2) * k * len * 0.25, CASTLE.y + 7.0, z + Math.sin(a + Math.PI / 2) * k * len * 0.25, -a + Math.PI / 2);
+      g.colliders.push({ type: 'cylinder', x: CASTLE.x + x, z: CASTLE.z + z, radius: len / 2 + 0.2, minY: CASTLE.y - 2, maxY: CASTLE.y + 7 });
     }
-    // towers along the wall
+    // Soaring ornate towers along the outer wall with golden rings & star finials
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
       const x = Math.cos(a) * WALL_R;
       const z = Math.sin(a) * WALL_R;
-      add(new THREE.CylinderGeometry(2.4, 2.7, 10, 12), wallMat, x, CASTLE.y + 5, z);
-      add(new THREE.CylinderGeometry(2.8, 2.8, 0.6, 12), trim, x, CASTLE.y + 10.2, z);
-      add(new THREE.ConeGeometry(3.0, 5, 12), i % 2 ? roofPink : roofMat, x, CASTLE.y + 13, z);
-      g.colliders.push({ type: 'cylinder', x: CASTLE.x + x, z: CASTLE.z + z, radius: 2.7, minY: CASTLE.y - 2, maxY: CASTLE.y + 11 });
+      add(new THREE.CylinderGeometry(2.6, 3.0, 14, 14), wallMat, x, CASTLE.y + 7, z);
+      add(new THREE.CylinderGeometry(3.15, 3.15, 0.7, 14), trim, x, CASTLE.y + 14.2, z);
+      add(new THREE.ConeGeometry(3.4, 6.8, 14), i % 2 ? roofPink : roofMat, x, CASTLE.y + 17.8, z);
+      add(new THREE.OctahedronGeometry(0.65, 0), trim, x, CASTLE.y + 21.6, z);
+      g.colliders.push({ type: 'cylinder', x: CASTLE.x + x, z: CASTLE.z + z, radius: 3.0, minY: CASTLE.y - 2, maxY: CASTLE.y + 15 });
     }
-    // gate towers
+    // Majestic twin gate towers + royal star arch
     [-1, 1].forEach(s => {
-      add(new THREE.CylinderGeometry(2, 2.3, 12, 12), wallMat, s * 5, CASTLE.y + 6, WALL_R);
-      add(new THREE.ConeGeometry(2.6, 5, 12), roofMat, s * 5, CASTLE.y + 14.5, WALL_R);
-      g.colliders.push({ type: 'cylinder', x: CASTLE.x + s * 5, z: CASTLE.z + WALL_R, radius: 2.3, minY: CASTLE.y - 2, maxY: CASTLE.y + 12 });
+      add(new THREE.CylinderGeometry(2.4, 2.8, 16, 14), wallMat, s * 5.6, CASTLE.y + 8, WALL_R);
+      add(new THREE.CylinderGeometry(3.0, 3.0, 0.65, 14), trim, s * 5.6, CASTLE.y + 16.1, WALL_R);
+      add(new THREE.ConeGeometry(3.1, 6.5, 14), roofMat, s * 5.6, CASTLE.y + 19.6, WALL_R);
+      add(new THREE.OctahedronGeometry(0.6, 0), trim, s * 5.6, CASTLE.y + 23.2, WALL_R);
+      g.colliders.push({ type: 'cylinder', x: CASTLE.x + s * 5.6, z: CASTLE.z + WALL_R, radius: 2.8, minY: CASTLE.y - 2, maxY: CASTLE.y + 16 });
     });
-    add(new THREE.BoxGeometry(12, 1.6, 2), trim, 0, CASTLE.y + 9, WALL_R);
-    // the keep behind the throne yard
-    add(new THREE.BoxGeometry(22, 14, 9), wallMat, 0, CASTLE.y + 7, -27);
-    add(new THREE.BoxGeometry(23, 1, 10), trim, 0, CASTLE.y + 14.3, -27);
-    [-9, 0, 9].forEach((x, i) => {
-      add(new THREE.CylinderGeometry(i === 1 ? 3.2 : 2.4, i === 1 ? 3.5 : 2.6, i === 1 ? 22 : 18, 12), wallMat, x, CASTLE.y + (i === 1 ? 11 : 9), -29);
-      add(new THREE.ConeGeometry(i === 1 ? 4 : 3, i === 1 ? 8 : 6, 12), i === 1 ? roofMat : roofPink, x, CASTLE.y + (i === 1 ? 26 : 21), -29);
+    add(new THREE.BoxGeometry(13.2, 2.0, 2.2), trim, 0, CASTLE.y + 10.5, WALL_R);
+    add(new THREE.OctahedronGeometry(1.1, 0), trim, 0, CASTLE.y + 13.0, WALL_R);
+
+    // Grand Enlarged Royal Keep behind the throne yard with 5 soaring fairy-tale spires!
+    add(new THREE.BoxGeometry(28, 19, 11), wallMat, 0, CASTLE.y + 9.5, -27);
+    add(new THREE.BoxGeometry(29.2, 1.2, 12), trim, 0, CASTLE.y + 19.3, -27);
+    add(new THREE.BoxGeometry(10, 0.7, 3.5), trim, 0, CASTLE.y + 10.2, -21.2); // royal balcony
+    [[-13, 22, 7.5], [-6.5, 25, 8.5], [0, 30, 10.5], [6.5, 25, 8.5], [13, 22, 7.5]].forEach(([x, th, sh], i) => {
+      const rad = i === 2 ? 4.0 : (i === 1 || i === 3 ? 3.0 : 2.5);
+      add(new THREE.CylinderGeometry(rad * 0.9, rad, th, 14), wallMat, x, CASTLE.y + th / 2, -29);
+      add(new THREE.CylinderGeometry(rad * 1.12, rad * 1.12, 0.7, 14), trim, x, CASTLE.y + th + 0.2, -29);
+      add(new THREE.ConeGeometry(rad * 1.25, sh, 14), i % 2 === 0 ? roofMat : roofPink, x, CASTLE.y + th + sh / 2 + 0.4, -29);
+      add(new THREE.OctahedronGeometry(i === 2 ? 1.25 : 0.7, 0), trim, x, CASTLE.y + th + sh + 1.1, -29);
     });
-    add(new THREE.BoxGeometry(4, 6, 0.4), new THREE.MeshLambertMaterial({ color: 0x8d5a34 }), 0, CASTLE.y + 3, -22.4);
-    g.colliders.push({ type: 'box', minX: CASTLE.x - 11.5, maxX: CASTLE.x + 11.5, minZ: CASTLE.z - 32, maxZ: CASTLE.z - 22.4, minY: CASTLE.y - 2, maxY: CASTLE.y + 14 });
-    // windows of the keep glow
+    add(new THREE.BoxGeometry(5.2, 7.5, 0.5), new THREE.MeshLambertMaterial({ color: 0x7b4c2a }), 0, CASTLE.y + 3.75, -21.4);
+    g.colliders.push({ type: 'box', minX: CASTLE.x - 14.5, maxX: CASTLE.x + 14.5, minZ: CASTLE.z - 33, maxZ: CASTLE.z - 21.4, minY: CASTLE.y - 2, maxY: CASTLE.y + 19 });
+    // Two rows of tall glowing golden-framed crystal windows on the keep
     const winMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.9) });
     winMat.userData.noNightGlow = true;
-    for (let k = 0; k < 6; k++) add(new THREE.PlaneGeometry(1.2, 1.8), winMat, -7.5 + k * 3, CASTLE.y + 9, -22.45);
+    [7.5, 14.2].forEach(wy => {
+      for (let k = 0; k < 7; k++) {
+        const wx = -10.5 + k * 3.5;
+        add(new THREE.BoxGeometry(1.7, 2.6, 0.16), trim, wx, CASTLE.y + wy, -21.42);
+        add(new THREE.PlaneGeometry(1.35, 2.2), winMat, wx, CASTLE.y + wy, -21.32);
+      }
+    });
+
+    // Lush Blooming Rose Gardens & Climbing Rose Vines blanketing the castle exterior!
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x2d6a4f, flatShading: true });
+    const vineMat = new THREE.MeshLambertMaterial({ color: 0x40916c, flatShading: true });
+    const roseMats = [0xe63946, 0xff4d94, 0xff85c0, 0xfff0f7, 0xffd166].map(c => new THREE.MeshLambertMaterial({
+      color: c,
+      emissive: c,
+      emissiveIntensity: 0.25,
+      flatShading: true
+    }));
+    const addRoseBush = (bx, by, bz, sc = 1) => {
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85 * sc, 0), leafMat);
+      bush.position.set(CASTLE.x + bx, by + 0.55 * sc, CASTLE.z + bz);
+      bush.scale.set(1.2, 0.85, 1.2);
+      statics.add(bush);
+      for (let r = 0; r < 5; r++) {
+        const ra = (r / 5) * Math.PI * 2 + bx;
+        const rose = new THREE.Mesh(new THREE.SphereGeometry(0.22 * sc, 7, 6), roseMats[Math.abs(Math.round(bx + bz + r)) % roseMats.length]);
+        rose.position.set(
+          CASTLE.x + bx + Math.cos(ra) * 0.62 * sc,
+          by + (0.68 + (r % 2) * 0.26) * sc,
+          CASTLE.z + bz + Math.sin(ra) * 0.62 * sc
+        );
+        statics.add(rose);
+      }
+    };
+    // 44 dense rose bushes encircling the entire outer castle wall & entrance
+    for (let i = 0; i < 44; i++) {
+      const a = (i / 44) * Math.PI * 2;
+      if (Math.abs(wrap(a - Math.PI / 2)) < 0.19) continue;
+      const rad = WALL_R + 2.4 + (i % 2) * 1.4;
+      const rx = Math.cos(a) * rad;
+      const rz = Math.sin(a) * rad;
+      addRoseBush(rx, castleHeight(CASTLE.x + rx, CASTLE.z + rz), rz, 1.0 + (i % 3) * 0.25);
+    }
+    // 16 lush rose bushes flanking the grand arrival Starlight Path!
+    for (let i = 0; i < 8; i++) {
+      const pz = 20 + i * 2.8;
+      [-5.6, 5.6].forEach(px => {
+        addRoseBush(px, castleHeight(CASTLE.x + px, CASTLE.z + pz), pz, 0.95 + (i % 2) * 0.2);
+      });
+    }
+    // Climbing rose vines scaling the outer castle walls & gate towers!
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      if (Math.abs(wrap(a - Math.PI / 2)) < 0.16) continue;
+      const vx = Math.cos(a) * (WALL_R + 0.9);
+      const vz = Math.sin(a) * (WALL_R + 0.9);
+      for (let h = 1; h <= 5; h++) {
+        const seg = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), vineMat);
+        seg.position.set(CASTLE.x + vx + Math.sin(h + i) * 0.25, CASTLE.y + h * 1.15, CASTLE.z + vz + Math.cos(h + i) * 0.25);
+        statics.add(seg);
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), roseMats[(i + h) % roseMats.length]);
+        fl.position.set(CASTLE.x + vx + Math.sin(h + i) * 0.35, CASTLE.y + h * 1.15 + 0.18, CASTLE.z + vz + Math.cos(h + i) * 0.35);
+        statics.add(fl);
+      }
+    }
     // rainbow path from the arrival to the gate
     const bands = [0xff8fa3, 0xffc46b, 0xfff07a, 0x8fe6a0, 0x8fc8ff, 0xc29bff];
     bands.forEach((c, i) => {
@@ -433,6 +506,7 @@ export class StarCastle {
     gold.userData.noNightGlow = true;
     const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.5, 1.8) });
     eye.userData.noNightGlow = true;
+    this.bossEyeMat = eye;
 
     // Regal sweeping layered gown + golden sash
     const dress = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4.4, 16, 1, true), robe);
@@ -784,37 +858,96 @@ export class StarCastle {
     }
 
     if (cs.phase === 'arrive') {
-      const walkDur = 2.4;
-      const lookDur = 2.8;
-      if (cs.t < walkDur) {
-        const wu = cs.t / walkDur;
+      // Multi-angle cinematic arrival along the rose-lined Starlight Path:
+      //  Angle 1 (0.0..2.2s): Wide scenic avenue shot — sister strolls casually forward
+      //  Angle 2 (2.2..5.2s): Face & hand close-up — she bends to pick a glowing rose, holds it up, looks around & spots the grand Castle!
+      //  Angle 3 (5.2..8.0s): Dynamic low side/shoulder tracking shot — she eagerly RUNS straight toward the Star Castle!
+      const t1 = 2.2;
+      const t2 = 5.2;
+      const t3 = 8.0;
+
+      if (cs.t < t1) {
+        const wu = cs.t / t1;
         this.cutsceneWalking = true;
-        pp.lerpVectors(cs.walkStart, cs.walkEnd, wu);
+        pp.lerpVectors(cs.walkStart, cs.walkEnd, wu * 0.45);
         pp.y = castleHeight(pp.x, pp.z) + 0.05;
         g.playerGroup.rotation.set(0, Math.PI, 0);
-        g.camera.position.lerp(new THREE.Vector3(pp.x + 2.8, pp.y + 2.4, pp.z + 4.8), Math.min(1, delta * 2.5));
-        g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.4, pp.z - 1.2), Math.min(1, delta * 3.2));
+        // Angle 1: Wide majestic avenue perspective
+        g.camera.position.lerp(new THREE.Vector3(pp.x + 5.8, pp.y + 4.0, pp.z + 6.5), Math.min(1, delta * 2.5));
+        g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 2.2, pp.z - 8.0), Math.min(1, delta * 3.0));
         g.controls.update();
-      } else {
+      } else if (cs.t < t2) {
         this.cutsceneWalking = false;
-        const lu = Math.min(1, (cs.t - walkDur) / lookDur);
-        if (rig && rig.head) {
-          if (lu < 0.35) {
-            rig.head.rotation.y = Math.sin(ease(lu / 0.35) * Math.PI) * 0.58;
-          } else if (lu < 0.7) {
-            rig.head.rotation.y = -Math.sin(ease((lu - 0.35) / 0.35) * Math.PI) * 0.58;
-          } else {
-            rig.head.rotation.y = 0;
-            rig.head.rotation.x = -ease((lu - 0.7) / 0.3) * 0.14;
+        const pu = (cs.t - t1) / (t2 - t1);
+        g.playerGroup.rotation.set(0, Math.PI, 0);
+
+        // Attach a picked glowing pink rose to her right hand!
+        if (pu > 0.25 && !cs.roseMesh && rig && rig.arms && rig.arms[1]) {
+          const rose = new THREE.Group();
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 5), new THREE.MeshLambertMaterial({ color: 0x2d6a4f }));
+          stem.position.y = 0.2; rose.add(stem);
+          const bud = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshLambertMaterial({ color: 0xff4d94, emissive: 0xff4d94, emissiveIntensity: 0.45 }));
+          bud.position.y = 0.42; rose.add(bud);
+          rose.position.set(0.05, -0.4, 0.12);
+          rose.rotation.x = Math.PI / 2 - 0.3;
+          rig.arms[1].add(rose);
+          cs.roseMesh = rose;
+          sfx.collect();
+          g.showToast('🌹 Sie pflückt eine leuchtende Sternenrose …', 2600);
+        }
+
+        if (pu < 0.35) {
+          // Bend down slightly to pick the rose
+          const bu = Math.sin((pu / 0.35) * Math.PI);
+          if (rig && rig.torso) rig.torso.rotation.x = bu * 0.45;
+          if (rig && rig.arms) rig.arms[1].rotation.set(-0.9 * bu, 0, -0.2);
+        } else {
+          // Hold rose up gently, look around left -> right -> spot the towering Star Castle!
+          if (rig && rig.torso) rig.torso.rotation.x *= 0.85;
+          if (rig && rig.arms) rig.arms[1].rotation.set(-1.05, 0.25, -0.25);
+          const lu = (pu - 0.35) / 0.65;
+          if (rig && rig.head) {
+            if (lu < 0.35) rig.head.rotation.y = Math.sin(ease(lu / 0.35) * Math.PI) * 0.58;
+            else if (lu < 0.7) rig.head.rotation.y = -Math.sin(ease((lu - 0.35) / 0.35) * Math.PI) * 0.58;
+            else {
+              rig.head.rotation.y = 0;
+              rig.head.rotation.x = -ease((lu - 0.7) / 0.3) * 0.22; // gazes up in awe at the Castle!
+            }
           }
         }
-        g.camera.position.lerp(new THREE.Vector3(pp.x - 1.2, pp.y + 1.85, pp.z - 2.6), Math.min(1, delta * 2.0));
-        g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.5, pp.z), Math.min(1, delta * 2.8));
+        // Angle 2: Close-up front-side shot of her face & picked rose!
+        g.camera.position.lerp(new THREE.Vector3(pp.x - 1.5, pp.y + 1.8, pp.z - 2.4), Math.min(1, delta * 3.2));
+        g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.4, pp.z), Math.min(1, delta * 4.0));
+        g.controls.update();
+        cs.runStart = pp.clone();
+        cs.runEnd = new THREE.Vector3(CASTLE.x, castleHeight(CASTLE.x, CASTLE.z + 21), CASTLE.z + 21);
+      } else {
+        // Angle 3: Excitedly RUNNING straight down the Starlight Path toward the Star Castle!
+        const ru = Math.min(1, (cs.t - t2) / (t3 - t2));
+        if (!cs.runToast) {
+          cs.runToast = true;
+          g.showToast('✨ Das Sternenschloss! Sie rennt begeistert darauf zu!', 2800);
+        }
+        this.cutsceneWalking = true;
+        if (rig && rig.head) rig.head.rotation.set(0, 0, 0);
+        if (rig && rig.torso) rig.torso.rotation.x = 0.22; // leaning forward in a joyful sprint!
+        pp.lerpVectors(cs.runStart, cs.runEnd, ease(ru));
+        pp.y = castleHeight(pp.x, pp.z) + 0.05;
+        g.playerGroup.rotation.set(0, Math.PI, 0);
+        if (Math.random() < delta * 22) {
+          g.fx.emit(pp.clone().add(new THREE.Vector3(0, 0.2, 0.4)), new THREE.Vector3(0, 0.8, 0.5), new THREE.Color(2.8, 2.2, 0.8), { size: 0.28, life: 0.45 });
+        }
+        // Dynamic low heroic side-shoulder tracking camera!
+        g.camera.position.lerp(new THREE.Vector3(pp.x - 4.2, pp.y + 2.2, pp.z + 3.2), Math.min(1, delta * 4.0));
+        g.controls.target.lerp(new THREE.Vector3(CASTLE.x, CASTLE.y + 6.5, CASTLE.z - 6), Math.min(1, delta * 3.0));
         g.controls.update();
       }
 
-      if (cs.t >= walkDur + lookDur) {
+      if (cs.t >= t3) {
+        if (cs.roseMesh && rig && rig.arms && rig.arms[1]) rig.arms[1].remove(cs.roseMesh);
         if (rig && rig.head) rig.head.rotation.set(0, 0, 0);
+        if (rig && rig.torso) rig.torso.rotation.x = 0;
+        this.cutsceneWalking = false;
         cs.phase = 'boss_reveal';
         cs.t = 0;
         cs.camFrom = g.camera.position.clone();
@@ -938,6 +1071,10 @@ export class StarCastle {
     sfx.hit();
     this.game.showFloatingText(`-${dmg}`, this.pos, '#ffd166');
     if (d.hp <= 0) this.die();
+    else if (d.hp <= d.maxHp * 0.5 && !d.phase2Done) {
+      d.phase2Done = true;
+      this.setState('phase2');
+    }
   }
 
   destroyOrb(id) {
@@ -998,19 +1135,260 @@ export class StarCastle {
     this.banner.classList.remove('visible');
     this.state.defeated = true;
     this.save();
-    const p = this.pos.clone();
-    g.fx.flash(p, new THREE.Color(2.6, 2.2, 1.2), 14, 1.2);
-    g.fx.ringWave(new THREE.Vector3(CASTLE.x, CASTLE.y + 0.2, CASTLE.z), new THREE.Color(2.6, 2.0, 0.8), 30, 1.6);
-    g.fx.burst(p, SEAL_COLORS.map(c => new THREE.Color(...c)), 200, { speed: 12, up: 6, size: 0.55, life: 1.8, gravity: 2 });
-    sfx.victory();
-    this.showFreed();
-    g.showFloatingText('🏰 UMBRA BESIEGT! 🏰', g.playerGroup.position, '#ffe066');
-    g.showToast('🎉 Umbra ist besiegt – das Sternenschloss leuchtet wieder! Die Galaxy Sisters haben alle vier Welten gerettet. Danke fürs Spielen! 💜', 12000);
     g.progression.addXp(400, 'Umbra besiegt');
     g.inventory.addCoins(250, 'Sternenschloss');
-    g.quests.mark('umbra', 0, 'Das Sternenschloss ist befreit');
+    try { if (g.quests) g.quests.mark('umbra', 0, 'Das Sternenschloss ist befreit'); } catch (e) { /* ignore */ }
     for (let i = 0; i < 5; i++) g.dropLoot(new THREE.Vector3(CASTLE.x, CASTLE.y, CASTLE.z), { dust: 1, heart: 1 });
     if (g.saveGame) g.saveGame.save();
+    this.startFinisherCutscene();
+  }
+
+  // Outfit-matched Galaxy Sword for whichever sister deals the final blow to Umbra!
+  buildSisterSword(sisterIdx) {
+    const themes = [
+      { blade: 0x90e0ef, glow: 0x7b6cf6, hilt: 0xe0c3fc }, // 0: Luna (Moonlight Silver-Sapphire)
+      { blade: 0xffe066, glow: 0xffd166, hilt: 0xffffff }, // 1: Stella (Radiant Star Gold)
+      { blade: 0xff8c00, glow: 0xff4d00, hilt: 0xffd166 }, // 2: Sol (Solar Flame Gold)
+      { blade: 0xd896ff, glow: 0xff6fae, hilt: 0xffd166 }  // 3: Planeta (Galaxy Crystal Violet-Pink)
+    ];
+    const th = themes[sisterIdx] || themes[0];
+    const sw = new THREE.Group();
+    const bladeMat = new THREE.MeshLambertMaterial({ color: th.blade, emissive: th.glow, emissiveIntensity: 0.9, flatShading: true });
+    const hiltMat = new THREE.MeshLambertMaterial({ color: th.hilt, emissive: th.hilt, emissiveIntensity: 0.4, flatShading: true });
+
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.34, 6), hiltMat);
+    grip.position.y = 0.05; sw.add(grip);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.1), hiltMat);
+    guard.position.y = 0.24; sw.add(guard);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    gem.position.set(0, 0.24, 0.06); sw.add(gem);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.35, 0.035), bladeMat);
+    blade.position.y = 0.94; sw.add(blade);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.32, 4), bladeMat);
+    tip.position.y = 1.76; sw.add(tip);
+
+    sw.position.set(0.06, -0.4, 0.12);
+    sw.rotation.x = Math.PI / 2 - 0.25;
+    return { mesh: sw, color: new THREE.Color(th.blade) };
+  }
+
+  startFinisherCutscene() {
+    const g = this.game;
+    const pp = g.playerGroup.position;
+    const bossPos = this.pos.clone();
+    bossPos.y = CASTLE.y + 1.35;
+    this.boss.visible = true;
+    this.boss.position.copy(bossPos);
+
+    const swordInfo = this.buildSisterSword(g.activeSisterIdx || 0);
+    const rArm = g.playerRig && g.playerRig.arms ? g.playerRig.arms[1] : null;
+    if (rArm) {
+      swordInfo.mesh.scale.setScalar(0.01);
+      swordInfo.mesh.visible = false;
+      rArm.add(swordInfo.mesh);
+    }
+
+    // Dramatic sky beam that charges the raised sword in Act 4
+    const chargeBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 1.4, 24, 20, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: swordInfo.color,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    chargeBeam.visible = false;
+    g.scene.add(chargeBeam);
+
+    // Glowing 3D crescent slash arc for the final blow in Act 5!
+    const slashArc = new THREE.Mesh(
+      new THREE.TorusGeometry(3.4, 0.24, 8, 28, Math.PI * 0.9),
+      new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    slashArc.visible = false;
+    g.scene.add(slashArc);
+
+    const dir = new THREE.Vector3(bossPos.x - pp.x, 0, bossPos.z - pp.z);
+    if (dir.lengthSq() < 0.01) dir.set(0, 0, -1);
+    dir.normalize();
+    const walkStart = bossPos.clone().addScaledVector(dir, -12.5);
+    walkStart.y = CASTLE.y + 0.05;
+    pp.copy(walkStart);
+    const approachPos = bossPos.clone().addScaledVector(dir, -4.6);
+    approachPos.y = CASTLE.y + 0.05;
+    const strikePos = bossPos.clone().addScaledVector(dir, -2.5);
+    strikePos.y = CASTLE.y + 0.05;
+
+    this.finisherCutscene = {
+      t: 0,
+      sword: swordInfo.mesh,
+      color: swordInfo.color,
+      chargeBeam,
+      slashArc,
+      rArm,
+      walkStart,
+      approachPos,
+      strikePos,
+      bossPos,
+      dir,
+      flags: {}
+    };
+    sfx.magicSkill(3);
+    g.showToast('🌑 Umbras Schattenschild zerbricht … der finale Moment naht!', 4200);
+  }
+
+  updateFinisherCutscene(delta) {
+    const fc = this.finisherCutscene;
+    if (!fc) return;
+    const g = this.game;
+    const pp = g.playerGroup.position;
+    const rig = g.playerRig;
+    fc.t += delta;
+    const t = fc.t;
+    const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+    this.finisherWalking = false;
+
+    const side = new THREE.Vector3(-fc.dir.z, 0, fc.dir.x);
+    g.playerGroup.rotation.y = Math.atan2(fc.dir.x, fc.dir.z);
+    this.boss.position.copy(fc.bossPos);
+
+    if (t < 4.5) {
+      // ACT 1 (0..4.5s): Umbra collapses weakly to her knees as her shadow shield shatters
+      const u = ease(t / 4.5);
+      this.boss.rotation.x = u * 0.55;
+      this.shield.material.opacity = Math.max(0, 0.7 * (1 - u * 1.4));
+      if (!fc.flags.act1 && t > 0.4) {
+        fc.flags.act1 = true;
+        g.fx.burst(fc.bossPos.clone().add(new THREE.Vector3(0, 3.0, 0)), [new THREE.Color(2.0, 0.6, 2.8), new THREE.Color(2.6, 2.0, 0.8)], 60, { speed: 6, up: 2, size: 0.4, gravity: 3 });
+      }
+      const camGoal = fc.bossPos.clone().addScaledVector(fc.dir, -10.5).addScaledVector(side, 3.5).add(new THREE.Vector3(0, 3.4, 0));
+      g.camera.position.lerp(camGoal, Math.min(1, delta * 2.2));
+      g.controls.target.lerp(fc.bossPos.clone().add(new THREE.Vector3(0, 2.6, 0)), Math.min(1, delta * 3.0));
+      g.controls.update();
+    } else if (t < 10.0) {
+      // ACT 2 (4.5..10.0s): Sister walks slowly & resolutely toward kneeling Umbra (side tracking -> behind head!)
+      const u = ease((t - 4.5) / 5.5);
+      this.finisherWalking = true;
+      pp.lerpVectors(fc.walkStart, fc.approachPos, u);
+      pp.y = CASTLE.y + 0.05;
+      const sideCam = pp.clone().addScaledVector(side, 4.2 * (1 - u * 0.65)).addScaledVector(fc.dir, -3.4).add(new THREE.Vector3(0, 2.1, 0));
+      const lookGoal = u < 0.55
+        ? pp.clone().add(new THREE.Vector3(0, 1.4, 0))
+        : fc.bossPos.clone().add(new THREE.Vector3(0, 2.2, 0));
+      g.camera.position.lerp(sideCam, Math.min(1, delta * 2.5));
+      g.controls.target.lerp(lookGoal, Math.min(1, delta * 2.8));
+      g.controls.update();
+    } else if (t < 15.0) {
+      // ACT 3 (10.0..15.0s): Heroic close-up orbit as she draws her glowing outfit-matched Galaxy Sword!
+      const u = ease((t - 10.0) / 5.0);
+      if (!fc.flags.draw) {
+        fc.flags.draw = true;
+        fc.sword.visible = true;
+        sfx.magicSkill(g.activeSisterIdx || 0);
+        g.showToast('⚔️ Ein leuchtendes Galaxie-Schwert erscheint in ihrer Hand …', 4600);
+      }
+      fc.sword.scale.setScalar(0.05 + u * 1.25);
+      if (rig && rig.arms) {
+        rig.arms[1].rotation.set(-1.35 * u, -0.45 * u, -0.35 * u);
+        rig.arms[0].rotation.set(-0.4 * u, 0.25, 0.35);
+      }
+      if (Math.random() < delta * 26) {
+        g.fx.emit(pp.clone().add(new THREE.Vector3(0.35, 1.35, 0)), new THREE.Vector3(0, 1.1, 0), fc.color, { size: 0.35, life: 0.65 });
+      }
+      const orbAng = -0.6 + u * 1.6;
+      const closeCam = pp.clone().add(new THREE.Vector3(Math.sin(orbAng) * 3.8, 1.75 + u * 0.35, Math.cos(orbAng) * 3.8));
+      g.camera.position.lerp(closeCam, Math.min(1, delta * 2.6));
+      g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 1.45, 0)), Math.min(1, delta * 3.5));
+      g.controls.update();
+    } else if (t < 19.5) {
+      // ACT 4 (15.0..19.5s): She raises the Galaxy Sword high to the sky as a radiant beam charges the blade!
+      const u = ease((t - 15.0) / 4.5);
+      if (!fc.flags.raise) {
+        fc.flags.raise = true;
+        fc.chargeBeam.visible = true;
+        sfx.collect();
+        g.showToast('✨ Sie hebt das Schwert gen Himmel und bündelt die Kraft der Sterne!', 4200);
+      }
+      if (rig && rig.arms) {
+        rig.arms[1].rotation.set(-1.35 - u * 1.45, -0.2, -0.15);
+        rig.arms[0].rotation.set(-0.6 - u * 0.9, 0.35, 0.25);
+      }
+      fc.chargeBeam.position.set(pp.x, CASTLE.y + 12, pp.z);
+      fc.chargeBeam.rotation.y += delta * 2.5;
+      fc.chargeBeam.material.opacity = Math.sin(u * Math.PI) * 0.55;
+      if (u > 0.5 && Math.random() < delta * 8) g.camShakeTimer = 0.14;
+      if (Math.random() < delta * 36) {
+        const a = t * 6 + Math.random() * 2;
+        const r = 2.4 - u * 1.4;
+        g.fx.emit(new THREE.Vector3(pp.x + Math.cos(a) * r, CASTLE.y + 0.5 + u * 2.5, pp.z + Math.sin(a) * r), new THREE.Vector3(0, 2.2, 0), fc.color, { size: 0.4, life: 0.6 });
+      }
+      // Low dramatic hero-angle looking upward at the raised glowing blade!
+      const heroCam = pp.clone().addScaledVector(fc.dir, 3.6).addScaledVector(side, -1.8).add(new THREE.Vector3(0, 1.15, 0));
+      g.camera.position.lerp(heroCam, Math.min(1, delta * 2.2));
+      g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 2.2, 0)), Math.min(1, delta * 3.0));
+      g.controls.update();
+    } else if (t < 22.5) {
+      // ACT 5 (19.5..22.5s): Heroic leap & dazzling final downward sword strike!
+      fc.chargeBeam.visible = false;
+      const u = (t - 19.5) / 3.0;
+      const leap = ease(Math.min(1, u / 0.58));
+      pp.lerpVectors(fc.approachPos, fc.strikePos, leap);
+      pp.y = CASTLE.y + Math.sin(leap * Math.PI) * 3.8 + 0.05;
+      if (rig && rig.arms) {
+        const swing = u < 0.55 ? -2.8 : -2.8 + ease((u - 0.55) / 0.25) * 3.9;
+        rig.arms[1].rotation.set(swing, 0.3, -0.35);
+      }
+      if (u >= 0.58 && !fc.flags.slashed) {
+        fc.flags.slashed = true;
+        fc.slashArc.visible = true;
+        fc.slashArc.position.copy(fc.bossPos).add(new THREE.Vector3(0, 2.2, 0));
+        fc.slashArc.rotation.set(0.4, Math.atan2(fc.dir.x, fc.dir.z), -0.6);
+        fc.slashArc.material.opacity = 0.95;
+        g.camShakeTimer = 0.7;
+        g.fx.flash(fc.bossPos.clone().add(new THREE.Vector3(0, 2.5, 0)), new THREE.Color(3.2, 2.6, 1.5), 22, 1.6);
+        g.fx.ringWave(new THREE.Vector3(CASTLE.x, CASTLE.y + 0.2, CASTLE.z), new THREE.Color(2.8, 2.2, 0.9), 34, 1.8);
+        g.fx.burst(fc.bossPos.clone().add(new THREE.Vector3(0, 2.5, 0)), SEAL_COLORS.map(c => new THREE.Color(...c)), 260, { speed: 13, up: 6.5, size: 0.6, life: 2.2, gravity: 2 });
+        sfx.victory();
+        this.boss.visible = false;
+        this.showFreed();
+        g.showFloatingText('⚔️ FINALER STREICH! UMBRA BESIEGT! 🏰', pp, '#ffe066');
+        g.showToast('🎉 Umbra ist besiegt – das Sternenschloss leuchtet wieder! Die Galaxy Sisters haben alle vier Welten gerettet! 💜', 12000);
+      }
+      if (fc.slashArc.visible) {
+        fc.slashArc.scale.addScalar(delta * 2.8);
+        fc.slashArc.material.opacity = Math.max(0, fc.slashArc.material.opacity - delta * 1.1);
+      }
+      const slashCam = fc.bossPos.clone().addScaledVector(side, 7.5).addScaledVector(fc.dir, -5.5).add(new THREE.Vector3(0, 4.6, 0));
+      g.camera.position.lerp(slashCam, Math.min(1, delta * 3.0));
+      g.controls.target.lerp(fc.bossPos.clone().add(new THREE.Vector3(0, 2.0, 0)), Math.min(1, delta * 4.0));
+      g.controls.update();
+    } else if (t < 26.5) {
+      // ACT 6 (22.5..26.5s): Triumphant victory panorama as starlight floods the Throne Yard
+      fc.slashArc.visible = false;
+      pp.y = CASTLE.y + 0.05;
+      const u = ease((t - 22.5) / 4.0);
+      fc.sword.scale.setScalar(Math.max(0.01, 1.3 * (1 - u)));
+      const returnCam = new THREE.Vector3(pp.x, pp.y + 6.0, pp.z + 11.5);
+      g.camera.position.lerp(returnCam, Math.min(1, delta * 1.6));
+      g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.6, pp.z), Math.min(1, delta * 2.2));
+      g.controls.update();
+    } else {
+      // Clean up & hand control back to the player
+      if (fc.rArm && fc.sword) fc.rArm.remove(fc.sword);
+      g.scene.remove(fc.chargeBeam);
+      g.scene.remove(fc.slashArc);
+      this.finisherWalking = false;
+      this.finisherCutscene = null;
+      const returnCam = new THREE.Vector3(pp.x, pp.y + 5.5, pp.z + 10);
+      g.camera.position.copy(returnCam);
+      if (g.cameraDesired) g.cameraDesired.copy(returnCam);
+      g.prevPlayerPos = pp.clone();
+      g.controls.target.set(pp.x, pp.y + 1.6, pp.z);
+      g.controls.update();
+    }
   }
 
   showFreed() {
@@ -1096,6 +1474,21 @@ export class StarCastle {
       d.awake = true;
       this.pos.y = floorY + 4.5 + Math.min(1, d.timer / 3.5) * 1.8;
       if (d.timer > 7.6) this.setState('idle');
+      return;
+    }
+    if (d.st === 'phase2') {
+      // Mid-fight 50% HP cutscene: collapses to the floor, slowly rises with ground quakes, eyes turn blazing RED!
+      if (d.timer < 1.5) {
+        const u = d.timer / 1.5;
+        this.pos.y = floorY + 4.5 * (1 - u) + 0.55;
+      } else if (d.timer < 4.1) {
+        const u = (d.timer - 1.5) / 2.6;
+        const ease = u * u * (3 - 2 * u);
+        this.pos.y = floorY + 0.55 + ease * 5.0;
+      } else {
+        this.pos.y = floorY + 5.55;
+      }
+      if (d.timer > 5.4) this.setState('idle');
       return;
     }
     const target = cands[0];
@@ -1255,6 +1648,7 @@ export class StarCastle {
     this.inCastle = inCastleArea(g.camera.position.x) || !!this.cutscene;
     this.root.visible = this.inCastle;
     if (this.cutscene) this.updateCastleCutscene(delta);
+    if (this.finisherCutscene) this.updateFinisherCutscene(delta);
     // the forest portal opens big & grand inside the Crystal Pavilion once Morvanta's crystal sinks in!
     const inForest = g.camera.position.x > 300;
     const dc = g.morvanta ? g.morvanta.defeatCutscene : null;
@@ -1382,8 +1776,54 @@ export class StarCastle {
         g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 1.35, 0)), Math.min(1, delta * 4.0));
         g.controls.update();
       }
+    } else if (d.alive && d.st === 'phase2' && !this.cutscene) {
+      // Mid-fight 50% HP animation: lying on the ground -> slowly rising with ground trembles -> glowing RED eyes!
+      const pT = d.timer;
+      if (!this._p2Start) {
+        this._p2Start = true;
+        this._p2StepCount = 0;
+        g.showToast('🔥 UMBRA fällt zu Boden … doch sie erhebt sich voller Zorn!', 5000);
+        sfx.magicSkill(2);
+      }
+      if (pT < 1.5) {
+        // Lying / kneeling low on the ground
+        const u = pT / 1.5;
+        this.boss.rotation.x = u * 0.65;
+      } else if (pT < 4.1) {
+        // Slowly rising back up; ground shakes on heavy step pulses!
+        const u = (pT - 1.5) / 2.6;
+        this.boss.rotation.x = 0.65 * (1 - u);
+        const stepIdx = Math.floor(u * 4);
+        if (stepIdx > this._p2StepCount) {
+          this._p2StepCount = stepIdx;
+          g.camShakeTimer = 0.28;
+          g.fx.ringWave(new THREE.Vector3(this.pos.x, CASTLE.y + 0.1, this.pos.z), new THREE.Color(2.6, 0.35, 0.3), 10 + stepIdx * 2, 0.7);
+          sfx.hit();
+        }
+      } else {
+        this.boss.rotation.x = 0;
+      }
+      // Eyes glow blazing CRIMSON RED from t = 2.8s onward!
+      if (pT >= 2.8 && this.bossEyeMat) {
+        const ru = Math.min(1, (pT - 2.8) / 0.8);
+        this.bossEyeMat.color.setRGB(2.6 + ru * 1.4, 0.5 * (1 - ru) + 0.08, 1.8 * (1 - ru) + 0.08);
+        if (!this._p2RedFlash) {
+          this._p2RedFlash = true;
+          g.camShakeTimer = 0.45;
+          g.fx.flash(this.pos.clone().add(new THREE.Vector3(0, 5.2, 0)), new THREE.Color(3.2, 0.25, 0.2), 12, 0.8);
+          g.fx.burst(this.pos.clone().add(new THREE.Vector3(0, 4.5, 0)), [new THREE.Color(3.2, 0.2, 0.2), new THREE.Color(2.4, 0.5, 2.4)], 80, { speed: 7, up: 3, size: 0.45, gravity: 1 });
+          sfx.magicSkill(3);
+        }
+      }
+      // Dramatic close-up camera on Umbra rising & her red eyes flaring!
+      const pCam = this.pos.clone().add(new THREE.Vector3(2.2, 4.4, 10.5));
+      g.camera.position.lerp(pCam, Math.min(1, delta * 3.0));
+      g.controls.target.lerp(this.pos.clone().add(new THREE.Vector3(0, 4.6, 0)), Math.min(1, delta * 4.0));
+      g.controls.update();
     } else {
       this._uIntro1 = this._uIntro2 = this._uStaffFx = this._uChargeBurst = false;
+      this._p2Start = this._p2RedFlash = false;
+      this.boss.rotation.x = 0;
       if (this.staff) { this.staff.visible = true; this.staff.scale.setScalar(1); }
       if (this.bossArms) {
         this.bossArms[0].rotation.set(-0.2 + Math.sin(t * 2) * 0.1, 0, 0.2);
