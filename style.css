@@ -2584,12 +2584,19 @@ body.photo-mode > *:not(#canvas-container):not(#photo-panel):not(.photo-flash) {
   background: radial-gradient(circle at center, rgba(40, 20, 90, 0.55), rgba(10, 6, 26, 0.78));
   backdrop-filter: blur(6px);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.28s ease;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.arena-prompt-modal:not(.open),
+.arena-prompt-modal:not(.open) * {
+  pointer-events: none !important;
 }
 
 .arena-prompt-modal.open {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 
