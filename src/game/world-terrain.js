@@ -287,10 +287,13 @@ export const worldTerrainMethods = {
       const nz = simplex2(x * 0.15, z * 0.15);
 
       // Alpine meadows on gentle slopes, rock on steep faces & high crags, snow on the peaks
-      let rock = smoothstep(0.3, 0.5, slope + nz * 0.06);
-      rock = Math.max(rock, smoothstep(26, 34, y + nz * 4) * 0.75);
-      let snow = smoothstep(31, 37, y + nz * 4) * (1 - smoothstep(0.5, 0.72, slope));
-      snow = Math.max(snow, smoothstep(43, 49, y + nz * 3) * 0.92);
+      // Keep the southern Sakura mountain lush and spring-green instead of bare snow/grey rock
+      const sakuraD = Math.hypot(x - (-4), z - 84);
+      const sakuraKeep = 1 - smoothstep(26, 44, sakuraD);
+      let rock = smoothstep(0.3, 0.5, slope + nz * 0.06) * (1 - sakuraKeep * 0.65);
+      rock = Math.max(rock, smoothstep(26, 34, y + nz * 4) * 0.75 * (1 - sakuraKeep * 0.85));
+      let snow = smoothstep(31, 37, y + nz * 4) * (1 - smoothstep(0.5, 0.72, slope)) * (1 - sakuraKeep);
+      snow = Math.max(snow, smoothstep(43, 49, y + nz * 3) * 0.92 * (1 - sakuraKeep));
 
       let sand = 0;
       const shore = hf.waterDist[i];

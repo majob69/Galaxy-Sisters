@@ -32,6 +32,7 @@ import { Challenges } from './challenges.js';
 import { Pet } from './pet.js';
 import { StarCastle, castleHeight, CASTLE } from './castle.js';
 import { WinterLand, winterHeight, WINTER, WINTER_PASS, inWinterArea, inWinterPass, inMineArea } from './winterland.js';
+import { SakuraMountain } from './sakuramountain.js';
 import { WorldMap } from './worldmap.js';
 import { PhotoMode } from './photomode.js';
 import { WORLD_SEED, mulberry32, sfx } from './game/shared.js';
@@ -186,6 +187,8 @@ class GalaxySistersGame {
     // Vast open snow region behind the northern mountains (with big mine cave & minecart)
     this.winterLand = new WinterLand(this);
     this.interactions.register(() => this.winterLand.getInteraction());
+    // Towering southern Sakura (Cherry Blossom) Mountain with white-pink suspension bridge
+    this.sakuraMountain = new SakuraMountain(this);
     this.worldMap = new WorldMap(this);
     this.photo = new PhotoMode(this);
 
@@ -404,6 +407,7 @@ class GalaxySistersGame {
     this.updateApples(delta);
     this.snowBiome.update(delta);
     this.winterLand.update(delta);
+    this.sakuraMountain.update(delta);
     this.arenaLock.update(delta);
     this.market.update(delta);
     this.houses.update(delta);

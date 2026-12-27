@@ -271,6 +271,18 @@ export function baseHeight(x, z) {
     }
   }
 
+  // Giant Sakura (Cherry Blossom) Mountain in the far south (x = -4, z = 84), towering above all other peaks!
+  const sx = x - (-4);
+  const sz = z - 84;
+  const sd = Math.hypot(sx, sz);
+  if (sd < 46) {
+    // Broad, majestic conical peak up to ~58m with a flat scenic summit plateau (r < 9)
+    const rise = 1 - smoothstep(7.5, 44, sd);
+    const summit = Math.pow(rise, 1.35) * 56;
+    const sakuraH = summit + fbm(x * 0.045, z * 0.045, 2) * 1.4 * smoothstep(7, 18, sd);
+    mountains = Math.max(mountains, sakuraH);
+  }
+
   return (hill + mountains) * flatFactor;
 }
 
