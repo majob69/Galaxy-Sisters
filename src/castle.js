@@ -317,6 +317,46 @@ export class StarCastle {
 
   // ---------- Throne yard: mosaic floor and the four seals ----------
   buildArena() {
+    // Long grand paved Starlight Path leading from the arrival portal right into the Throne Yard!
+    const pathSlabA = new THREE.MeshLambertMaterial({ color: 0xf4ebff, flatShading: true });
+    const pathSlabB = new THREE.MeshLambertMaterial({ color: 0xe2d0ff, flatShading: true });
+    const pathGold = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x7a5600, emissiveIntensity: 0.35, flatShading: true });
+    const pathFlower = new THREE.MeshLambertMaterial({ color: 0xff85c0, emissive: 0x8a1c58, emissiveIntensity: 0.25 });
+    const pathStartZ = CASTLE.z + 39;
+    const pathEndZ = CASTLE.z + 18;
+    for (let z = pathStartZ; z >= pathEndZ; z -= 2.1) {
+      const py = castleHeight(CASTLE.x, z);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 1.85), Math.round(z) % 2 === 0 ? pathSlabA : pathSlabB);
+      slab.position.set(CASTLE.x, py + 0.06, z);
+      slab.receiveShadow = true;
+      this.root.add(slab);
+      // Golden border curb stones along both sides of the path
+      [-3.05, 3.05].forEach(ox => {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 1.9), pathGold);
+        curb.position.set(CASTLE.x + ox, py + 0.1, z);
+        this.root.add(curb);
+      });
+    }
+    // Ornate star pillars, lanterns & glowing flowerbeds lining both sides of the grand path
+    for (let z = pathStartZ - 1.5; z >= pathEndZ + 1; z -= 5.2) {
+      const py = castleHeight(CASTLE.x, z);
+      [-4.2, 4.2].forEach(ox => {
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 3.4, 8), pathSlabA);
+        pil.position.set(CASTLE.x + ox, py + 1.7, z);
+        this.root.add(pil);
+        const cap = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 6, 12), pathGold);
+        cap.rotation.x = Math.PI / 2;
+        cap.position.set(CASTLE.x + ox, py + 3.45, z);
+        this.root.add(cap);
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: 0xffe999 }));
+        orb.position.set(CASTLE.x + ox, py + 3.9, z);
+        this.root.add(orb);
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), pathFlower);
+        bush.position.set(CASTLE.x + ox * 1.25, py + 0.45, z + 1.4);
+        this.root.add(bush);
+      });
+    }
+
     const floor = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R, 64), new THREE.MeshLambertMaterial({ map: mosaicTexture(), emissive: 0x3a2050, emissiveIntensity: 0.4 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(CASTLE.x, CASTLE.y + 0.04, CASTLE.z);
@@ -380,55 +420,122 @@ export class StarCastle {
     this.root.add(this.ringMesh);
   }
 
-  // ---------- Umbra ----------
+  // ---------- Umbra (taller, majestic, with realistic flowing animated hair & star-eater staff!) ----------
   buildBoss() {
     const grp = new THREE.Group();
-    const robe = new THREE.MeshLambertMaterial({ color: 0x2a1748, emissive: 0x120628, flatShading: true });
-    const skin = new THREE.MeshLambertMaterial({ color: 0xd9c8ff, emissive: 0x3a2a60 });
+    grp.scale.setScalar(1.32); // Taller & more majestic!
+    const robe = new THREE.MeshLambertMaterial({ color: 0x261244, emissive: 0x160730, flatShading: true });
+    const robeTrim = new THREE.MeshLambertMaterial({ color: 0x5a189a, emissive: 0x2a0845, flatShading: true });
+    const skin = new THREE.MeshLambertMaterial({ color: 0xe6daff, emissive: 0x3a2a60, emissiveIntensity: 0.3 });
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0x180a33, emissive: 0x2d0e5e, emissiveIntensity: 0.4, flatShading: true });
+    const hairHighlight = new THREE.MeshLambertMaterial({ color: 0x5c2b9e, emissive: 0x3a136b, emissiveIntensity: 0.45, flatShading: true });
     const gold = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.6) });
     gold.userData.noNightGlow = true;
     const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.5, 1.8) });
     eye.userData.noNightGlow = true;
-    const dress = new THREE.Mesh(new THREE.ConeGeometry(1.8, 4.2, 14, 1, true), robe);
+
+    // Regal sweeping layered gown + golden sash
+    const dress = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4.4, 16, 1, true), robe);
     dress.position.y = 0.2;
     grp.add(dress);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 1.6, 12), robe);
-    body.position.y = 2.6;
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.09, 8, 22), gold);
+    sash.rotation.x = Math.PI / 2;
+    sash.position.y = 2.05;
+    grp.add(sash);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.92, 1.7, 12), robeTrim);
+    body.position.y = 2.7;
     grp.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 14), skin);
-    head.position.y = 4.0;
-    grp.add(head);
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), robe);
-    hair.position.y = 4.1;
-    hair.rotation.x = -0.3;
-    grp.add(hair);
+
+    // Majestic Head + Layered Anime Bangs + 10 Flowing Animated Hair Strands!
+    const headGrp = new THREE.Group();
+    headGrp.position.y = 4.15;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 16), skin);
+    headGrp.add(head);
+    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.83, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+    hairCap.position.y = 0.08;
+    headGrp.add(hairCap);
+    // Layered front bangs framing her face
+    for (let i = 0; i < 7; i++) {
+      const t = (i / 6) * 2 - 1;
+      const bang = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.52, 5), i % 2 === 0 ? hairMat : hairHighlight);
+      bang.position.set(t * 0.46, 0.28 - Math.abs(t) * 0.1, 0.68 - Math.abs(t) * 0.18);
+      bang.rotation.set(0.2, 0, t * -0.22 + Math.PI);
+      headGrp.add(bang);
+    }
+    // 10 Long flowing animated hair strands cascading down her back & shoulders
+    this.hairStrands = [];
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI * 0.35 + (i / 9) * (Math.PI * 1.3);
+      const pivot = new THREE.Group();
+      pivot.position.set(Math.cos(a) * 0.65, 0.12, Math.sin(a) * -0.58 - 0.1);
+      const len = 2.3 + (i % 3) * 0.55;
+      const strand = new THREE.Mesh(new THREE.ConeGeometry(0.22, len, 6), i % 3 === 0 ? hairHighlight : hairMat);
+      strand.position.y = -len / 2;
+      strand.rotation.z = Math.PI;
+      pivot.add(strand);
+      headGrp.add(pivot);
+      this.hairStrands.push({ pivot, ph: i * 0.7 });
+    }
     [-1, 1].forEach(s => {
       const e = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), eye);
-      e.position.set(s * 0.27, 4.05, 0.66);
-      grp.add(e);
+      e.position.set(s * 0.27, 0.05, 0.66);
+      headGrp.add(e);
     });
+    // Tall golden star-empress crown
     for (let i = 0; i < 7; i++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 5), gold);
-      const a = (i / 7) * Math.PI - Math.PI / 2;
-      spike.position.set(Math.sin(a) * 0.55, 4.95, Math.cos(a) * 0.3 - 0.1);
-      grp.add(spike);
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.11, i === 3 ? 0.95 : 0.62, 5), gold);
+      const a = (i / 6) * Math.PI - Math.PI / 2;
+      spike.position.set(Math.sin(a) * 0.58, 0.92 + (i === 3 ? 0.12 : 0), Math.cos(a) * 0.32 - 0.08);
+      headGrp.add(spike);
     }
-    // cape wings of night sky
+    grp.add(headGrp);
+    this.bossHead = headGrp;
+
+    // Articulated arms + Majestic Star-Eater Staff in her right hand!
+    this.bossArms = [-1, 1].map(side => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.78, 3.25, 0);
+      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 1.0, 5, 8), robe);
+      sleeve.position.set(side * 0.12, -0.52, 0.1);
+      sleeve.rotation.z = side * -0.2;
+      armPivot.add(sleeve);
+      grp.add(armPivot);
+      return armPivot;
+    });
+
+    // Grand Star-Eater Staff (materializes with a burst of light in her right hand during her intro!)
+    const staff = new THREE.Group();
+    staff.position.set(0.22, -1.0, 0.35);
+    staff.rotation.x = Math.PI / 2 - 0.35;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 4.8, 8), new THREE.MeshLambertMaterial({ color: 0x1a0b33, flatShading: true }));
+    pole.position.y = 0.6;
+    staff.add(pole);
+    const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.1, 8, 20, Math.PI * 1.45), gold);
+    crescent.position.y = 3.25;
+    crescent.rotation.z = 0.75;
+    staff.add(crescent);
+    const sGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), eye);
+    sGem.position.y = 3.25;
+    staff.add(sGem);
+    this.bossArms[1].add(staff);
+    this.staff = staff;
+
+    // Cape wings of night sky
     this.wings = [-1, 1].map(s => {
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.2), new THREE.MeshBasicMaterial({ color: 0x1a0b33, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
-      w.position.set(s * 1.8, 2.8, -0.4);
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 3.4), new THREE.MeshBasicMaterial({ color: 0x1a0b33, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
+      w.position.set(s * 1.9, 2.8, -0.45);
       w.rotation.y = s * 0.4;
       grp.add(w);
       return w;
     });
-    const shield = new THREE.Mesh(new THREE.SphereGeometry(3.4, 32, 20), createShieldMaterial());
+    const shield = new THREE.Mesh(new THREE.SphereGeometry(3.6, 32, 20), createShieldMaterial());
     shield.material.color.setRGB(1.6, 0.6, 2.4);
     shield.material.opacity = 0.7;
-    shield.position.y = 2.4;
+    shield.position.y = 2.6;
     grp.add(shield);
     this.shield = shield;
-    this.bossLight = new THREE.PointLight(0xb46bff, 2, 20, 2);
-    this.bossLight.position.y = 3;
+    this.bossLight = new THREE.PointLight(0xb46bff, 2.4, 24, 2);
+    this.bossLight.position.y = 3.4;
     grp.add(this.bossLight);
     grp.visible = !this.state.defeated;
     this.root.add(grp);
@@ -987,8 +1094,8 @@ export class StarCastle {
     }
     if (d.st === 'awaken') {
       d.awake = true;
-      this.pos.y = floorY + 4.5 + Math.min(1, d.timer / 3) * 1.5;
-      if (d.timer > 3.2) this.setState('idle');
+      this.pos.y = floorY + 4.5 + Math.min(1, d.timer / 3.5) * 1.8;
+      if (d.timer > 7.6) this.setState('idle');
       return;
     }
     const target = cands[0];
@@ -1183,6 +1290,106 @@ export class StarCastle {
     const shieldOn = d.alive && d.st !== 'stunned';
     this.shield.material.opacity += ((shieldOn ? 0.7 : 0) - this.shield.material.opacity) * Math.min(1, delta * 4);
     this.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (0.15 + Math.sin(t * 2.5) * 0.12); });
+    // Flowing animated hair strands on Umbra!
+    if (this.hairStrands) {
+      this.hairStrands.forEach(h => {
+        h.pivot.rotation.x = 0.18 + Math.sin(t * 2.4 + h.ph) * 0.16;
+        h.pivot.rotation.z = Math.cos(t * 1.8 + h.ph) * 0.1;
+      });
+    }
+
+    // Epic 2-Part Boss Intro Cutscene against Umbra (d.st === 'awaken'):
+    //  Part 1 (0.0..4.2s): Camera focuses directly on Umbra as she introduces herself & summons her glowing Staff!
+    //  Part 2 (4.2..7.6s): Camera focuses on your sister gathering swirling power particles and entering a fierce battle stance!
+    if (d.alive && d.st === 'awaken' && !this.cutscene) {
+      const awT = d.timer;
+      const pp = g.playerGroup.position;
+      if (awT < 4.2) {
+        if (!this._uIntro1) {
+          this._uIntro1 = true;
+          g.showToast('🌑 UMBRA: „Willkommen im Sternenschloss … spürt die Macht der Nacht!“', 4000);
+          sfx.magicSkill(3);
+        }
+        // Staff materializes dramatically in Umbra's right hand at t = 1.6s!
+        if (this.staff) {
+          const sShow = awT >= 1.5;
+          this.staff.visible = sShow;
+          if (sShow) {
+            const su = Math.min(1, (awT - 1.5) / 0.7);
+            this.staff.scale.setScalar(0.1 + su * 0.9);
+            if (!this._uStaffFx) {
+              this._uStaffFx = true;
+              g.fx.flash(this.pos.clone().add(new THREE.Vector3(1.5, 4.2, 0)), new THREE.Color(2.8, 2.0, 0.9), 10, 0.8);
+              g.fx.burst(this.pos.clone().add(new THREE.Vector3(1.5, 4.2, 0)), [new THREE.Color(2.8, 2.1, 0.8), new THREE.Color(2.4, 0.8, 2.8)], 65, { speed: 6, up: 2, size: 0.4, gravity: 1 });
+              sfx.collect();
+            }
+          }
+        }
+        if (this.bossArms) {
+          const raise = Math.min(1, awT / 2.2);
+          this.bossArms[1].rotation.set(-1.45 * raise, 0, -0.35 * raise);
+          this.bossArms[0].rotation.set(-0.4 * raise, 0, 0.45 * raise);
+        }
+        // Camera aimed right at majestic Umbra!
+        const uCam = this.pos.clone().add(new THREE.Vector3(2.8, 4.8, 12.2));
+        g.camera.position.lerp(uCam, Math.min(1, delta * 3.0));
+        g.controls.target.lerp(this.pos.clone().add(new THREE.Vector3(0, 4.4, 0)), Math.min(1, delta * 4.0));
+        g.controls.update();
+      } else {
+        // Part 2 (4.2..7.6s): Camera focuses on your sister gathering swirling magic power & striking a battle pose!
+        if (this.staff) { this.staff.visible = true; this.staff.scale.setScalar(1); }
+        if (!this._uIntro2) {
+          this._uIntro2 = true;
+          g.showToast('✨ Deine Schwester sammelt ihre Galaxie-Kraft und macht sich bereit!', 3400);
+          sfx.magicSkill(g.activeSisterIdx || 0);
+        }
+        const su = Math.min(1, (awT - 4.2) / 3.4);
+        const toUmbra = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
+        g.playerGroup.rotation.y = toUmbra;
+        // Fierce ready-for-battle stance!
+        const rig = g.playerRig;
+        if (rig && rig.arms) {
+          rig.arms[0].rotation.set(-1.15, 0.35, 0.45);
+          rig.arms[1].rotation.set(-1.35, -0.35, -0.45);
+        }
+        if (rig && rig.torso) rig.torso.rotation.x = 0.16;
+
+        // Swirling sister-colored power particles orbiting around her!
+        const sCols = [
+          new THREE.Color(0.9, 1.6, 2.8), // Luna
+          new THREE.Color(2.8, 2.2, 0.7), // Stella
+          new THREE.Color(2.8, 1.3, 0.4), // Sol
+          new THREE.Color(2.2, 0.9, 2.8)  // Planeta
+        ];
+        const col = sCols[g.activeSisterIdx || 0];
+        if (Math.random() < delta * 32) {
+          const ang = awT * 7 + Math.random() * 2;
+          const rad = 1.6 - su * 0.6;
+          g.fx.emit(
+            new THREE.Vector3(pp.x + Math.cos(ang) * rad, pp.y + 0.3 + Math.random() * 1.6, pp.z + Math.sin(ang) * rad),
+            new THREE.Vector3(-Math.sin(ang) * 1.5, 1.4, Math.cos(ang) * 1.5),
+            col,
+            { size: 0.36, life: 0.6 }
+          );
+        }
+        if (su > 0.75 && !this._uChargeBurst) {
+          this._uChargeBurst = true;
+          g.fx.ringWave(pp.clone(), col, 5.5, 0.7);
+          sfx.victory();
+        }
+        const sisCam = pp.clone().add(new THREE.Vector3(-2.6, 2.1, -3.6));
+        g.camera.position.lerp(sisCam, Math.min(1, delta * 3.0));
+        g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 1.35, 0)), Math.min(1, delta * 4.0));
+        g.controls.update();
+      }
+    } else {
+      this._uIntro1 = this._uIntro2 = this._uStaffFx = this._uChargeBurst = false;
+      if (this.staff) { this.staff.visible = true; this.staff.scale.setScalar(1); }
+      if (this.bossArms) {
+        this.bossArms[0].rotation.set(-0.2 + Math.sin(t * 2) * 0.1, 0, 0.2);
+        this.bossArms[1].rotation.set(-0.6 + Math.cos(t * 2) * 0.1, 0, -0.2);
+      }
+    }
     this.boss.rotation.z = d.st === 'stunned' ? Math.sin(t * 5) * 0.12 : 0;
     if (d.alive) {
       this.seals.forEach((s, i) => {
