@@ -361,11 +361,27 @@ export class EnchantedForest {
     const darkMat = new THREE.MeshLambertMaterial({ color: 0x1e1033, emissive: 0x3a0ca3, emissiveIntensity: 0.45, flatShading: true });
     const tipMat = new THREE.MeshLambertMaterial({ color: 0xe0aaff, emissive: 0xc77dff, emissiveIntensity: 0.9, flatShading: true });
 
-    // Forearm stretching back into the portal vortex
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 4.4, 8), darkMat);
+    // Segmented shadowy-magic arm + wrapping coil that wraps all the way around the sister!
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 4.4, 8), darkMat);
     arm.rotation.x = Math.PI / 2;
     arm.position.set(0, 0, -2.2);
     grp.add(arm);
+
+    // Curved wrapping forearm segments that close around the sister's torso
+    const wrapSegments = [];
+    for (let s = 0; s < 6; s++) {
+      const wPivot = new THREE.Group();
+      const side = s < 3 ? -1 : 1;
+      const idx = s % 3;
+      wPivot.position.set(side * 0.55, -0.15 + (idx - 1) * 0.38, 0.35);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.12, 6, 12, Math.PI * 0.85), darkMat);
+      band.rotation.x = Math.PI / 2;
+      band.rotation.z = side > 0 ? -0.4 : Math.PI - 0.4;
+      wPivot.add(band);
+      grp.add(wPivot);
+      wrapSegments.push({ pivot: wPivot, side });
+    }
+    grp.userData.wrapSegments = wrapSegments;
 
     // Big clawed palm
     const palm = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.55, 1.3), darkMat);
@@ -527,29 +543,33 @@ export class EnchantedForest {
 
     if (cs.phase === 'grab') {
       const fingers = cs.claw.userData.fingers;
+      const wraps = cs.claw.userData.wrapSegments || [];
       if (cs.t < 0.65) {
-        // 1a. Giant claw lunges out of the portal toward the player with open talons
+        // 1a. Giant claw & wrapping arm lunge out of the portal toward the player
         const u = Math.min(1, cs.t / 0.65);
         const ease = 1 - Math.pow(1 - u, 3);
-        const targetPos = cs.playerStart.clone().add(new THREE.Vector3(0, 1.05, 0));
-        cs.claw.position.lerpVectors(cs.portalPos, targetPos, ease * 0.88);
+        const targetPos = cs.playerStart.clone().add(new THREE.Vector3(0, 1.0, 0));
+        cs.claw.position.lerpVectors(cs.portalPos, targetPos, ease * 0.92);
         cs.claw.lookAt(targetPos);
         fingers.forEach(f => { f.pivot.rotation.x = -0.35; });
-      } else if (cs.t < 1.05) {
-        // 1b. Claw snaps shut around the player!
-        const u = (cs.t - 0.65) / 0.4;
-        fingers.forEach(f => { f.pivot.rotation.x = -0.35 + u * 1.15; });
+        wraps.forEach(w => { w.pivot.rotation.y = w.side * -0.9; w.pivot.scale.setScalar(0.75 + u * 0.25); });
+      } else if (cs.t < 1.15) {
+        // 1b. Both the 5 claw fingers AND the curving shadow-arm wrap tightly around the sister!
+        const u = (cs.t - 0.65) / 0.5;
+        const ease = u * u * (3 - 2 * u);
+        fingers.forEach(f => { f.pivot.rotation.x = -0.35 + ease * 1.25; });
+        wraps.forEach(w => { w.pivot.rotation.y = w.side * (-0.9 + ease * 1.35); w.pivot.scale.setScalar(1.0); });
         if (!cs.snapped && u > 0.35) {
           cs.snapped = true;
           g.fx.burst(pp.clone().add(new THREE.Vector3(0, 1, 0)), [new THREE.Color(1.8, 0.6, 2.6)], 36, { speed: 5, up: 2, size: 0.4, gravity: 1 });
           sfx.collect();
         }
-      } else if (cs.t < 1.65) {
-        // 1c. Claw yanks the player straight into the spinning portal vortex!
-        const u = (cs.t - 1.05) / 0.6;
+      } else if (cs.t < 1.75) {
+        // 1c. Wrapped tightly in the arm & claw, the sister is yanked straight into the portal vortex!
+        const u = (cs.t - 1.15) / 0.6;
         const ease = u * u;
         pp.lerpVectors(cs.playerStart, cs.portalPos, ease);
-        cs.claw.position.copy(pp).add(new THREE.Vector3(0, 0.9, 0));
+        cs.claw.position.copy(pp).add(new THREE.Vector3(0, 0.95, 0));
         g.playerGroup.rotation.y += delta * 9;
         g.playerGroup.rotation.x = ease * 0.65;
         if (u > 0.72 && this.overlay) {
@@ -627,39 +647,75 @@ export class EnchantedForest {
     }
 
     if (cs.phase === 'lookaround') {
-      const dur = 2.6;
+      const dur = 3.1;
       const u = Math.min(1, cs.t / dur);
-      // 0..0.55: sister walks curiously into the glowing forest; 0.55..1.0: stops & looks left, right, then spots the Arena!
-      if (u < 0.55) {
-        const wu = u / 0.55;
+      const rig = g.playerRig;
+
+      if (u < 0.46) {
+        // 0..0.46: Real animated walking into the glowing forest (not sliding!)
+        const wu = u / 0.46;
         pp.lerpVectors(cs.walkStart, cs.walkEnd, wu);
         pp.y = forestHeight(pp.x, pp.z) + 0.05;
         g.playerGroup.rotation.set(0, Math.PI, 0);
-        g.playerIsMoving = true;
+        if (rig) rig.update(delta, { moving: true, grounded: true, swimming: false, velY: 0, downed: false });
       } else {
-        g.playerIsMoving = false;
-        const lu = (u - 0.55) / 0.45;
-        // Look left -> right -> turn toward Morvanta's Arena in the west!
-        const arenaAng = Math.atan2(FOREST_ARENA.x - pp.x, FOREST_ARENA.z - pp.z);
-        if (lu < 0.35) {
-          const a = lu / 0.35;
-          g.playerGroup.rotation.y = Math.PI + Math.sin(a * Math.PI) * 0.85;
-        } else if (lu < 0.7) {
-          const a = (lu - 0.35) / 0.35;
-          g.playerGroup.rotation.y = Math.PI - Math.sin(a * Math.PI) * 0.85;
-        } else {
-          const a = (lu - 0.7) / 0.3;
-          g.playerGroup.rotation.y = Math.PI + (arenaAng - Math.PI) * a;
+        // 0.46..1.0: Body stays still, ONLY the head gently looks left -> right -> blinks -> eyes widen in awe at the Arena!
+        g.playerGroup.rotation.set(0, Math.PI, 0);
+        if (rig) rig.update(delta, { moving: false, grounded: true, swimming: false, velY: 0, downed: false });
+
+        const lu = (u - 0.46) / 0.54;
+        if (rig && rig.head) {
+          if (lu < 0.34) {
+            // Look gently left
+            const a = lu / 0.34;
+            rig.head.rotation.y = Math.sin(a * Math.PI) * 0.62;
+            rig.head.rotation.z = Math.sin(a * Math.PI) * 0.08;
+          } else if (lu < 0.66) {
+            // Look gently right
+            const a = (lu - 0.34) / 0.32;
+            rig.head.rotation.y = -Math.sin(a * Math.PI) * 0.62;
+            rig.head.rotation.z = -Math.sin(a * Math.PI) * 0.08;
+          } else {
+            // Turn head toward Morvanta's Arena (west / left of forward) & perk up in awe!
+            const a = (lu - 0.66) / 0.34;
+            const ease = a * a * (3 - 2 * a);
+            rig.head.rotation.y = ease * 0.58;
+            rig.head.rotation.x = -ease * 0.14;
+            rig.head.rotation.z = 0;
+          }
+        }
+
+        // Cute blink right after stopping, then eyes widen in amazement when spotting the Arena!
+        if (rig && rig.eyes) {
+          let sy = 1.0;
+          let sx = 1.0;
+          if (lu > 0.06 && lu < 0.16) {
+            // Crisp blink
+            const bu = (lu - 0.06) / 0.10;
+            sy = Math.max(0.08, Math.abs(Math.cos(bu * Math.PI)));
+          } else if (lu > 0.68) {
+            // Eyes widen in wonder as she spots Morvanta's Arena!
+            const wu = Math.min(1, (lu - 0.68) / 0.22);
+            sx = 1 + wu * 0.26;
+            sy = 1 + wu * 0.32;
+          }
+          rig.eyes.forEach(e => e.scale.set(sx, sy, 1));
         }
       }
-      // Close cinematic over-the-shoulder camera
-      g.camera.position.lerp(new THREE.Vector3(pp.x + 3.4, pp.y + 2.8, pp.z + 5.8), Math.min(1, delta * 4));
+
+      // Camera frames her face & head look-around clearly from front-side!
+      const camGoal = u < 0.46
+        ? new THREE.Vector3(pp.x + 2.8, pp.y + 2.3, pp.z + 4.8)
+        : new THREE.Vector3(pp.x - 1.6, pp.y + 1.85, pp.z - 2.6);
+      g.camera.position.lerp(camGoal, Math.min(1, delta * 4.5));
       if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
       g.prevPlayerPos = pp.clone();
-      g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.5, pp.z - 1.5), Math.min(1, delta * 5));
+      g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.45, pp.z), Math.min(1, delta * 5.5));
       g.controls.update();
 
       if (u >= 1) {
+        if (rig && rig.eyes) rig.eyes.forEach(e => e.scale.set(1, 1, 1));
+        if (rig && rig.head) rig.head.rotation.set(0, 0, 0);
         cs.phase = 'arena_pan';
         cs.t = 0;
         cs.camFrom = g.camera.position.clone();
