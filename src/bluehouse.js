@@ -153,6 +153,9 @@ export class BlueHouseInterior {
         doorWorldPos: null,
         fireFlame: null,
         bathBubbles: [],
+        aquariumFish: [],
+        aquariumBubbles: [],
+        ceilingFan: null,
         bedWorldPos: new THREE.Vector3(spec.x + 7.2, spec.upperY, spec.z - 5.2)
       };
       if (house) this.attachExteriorDoor(entry);
@@ -242,15 +245,88 @@ export class BlueHouseInterior {
     addWall(0, -HD, W, 0.4, wallMat);
     addWall(0, HD, W, 0.4, wallMat);
 
-    // Bright windows along the back wall
+    // Detailed 3D windows with frames, mullions, sills, curtains & potted flowers!
     const winMat = new THREE.MeshBasicMaterial({ color: P.tile });
-    [-6.5, 6.5].forEach(wx => {
-      [2.0, 5.5].forEach(wy => {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.8), winMat);
-        win.position.set(wx, wy, -HD + 0.25);
-        grp.add(win);
+    const curtainMat = new THREE.MeshLambertMaterial({ color: P.sofa, flatShading: true });
+    const potPlantMat = new THREE.MeshLambertMaterial({ color: 0x40916c, flatShading: true });
+    const flowerDotMat = new THREE.MeshLambertMaterial({ color: P.door, emissive: P.door, emissiveIntensity: 0.25 });
+    const addDetailedWindow = (wx, wy, wz, ry = 0) => {
+      const wg = new THREE.Group();
+      wg.position.set(wx, wy, wz);
+      wg.rotation.y = ry;
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.75), winMat);
+      wg.add(glass);
+      // Outer 3D frame (top, bottom sill, left, right)
+      const fTop = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.14, 0.16), trimMat);
+      fTop.position.set(0, 0.92, 0.04); wg.add(fTop);
+      const fBot = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.16, 0.34), trimMat);
+      fBot.position.set(0, -0.92, 0.12); wg.add(fBot);
+      [-1.3, 1.3].forEach(fx => {
+        const fSide = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.9, 0.16), trimMat);
+        fSide.position.set(fx, 0, 0.04); wg.add(fSide);
       });
+      // Cross mullions (Fensterkreuz)
+      const mV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.75, 0.1), trimMat);
+      mV.position.z = 0.04; wg.add(mV);
+      const mH = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.1), trimMat);
+      mH.position.z = 0.04; wg.add(mH);
+      // Curtains & curtain rod
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 3.3, 6), goldMat);
+      rod.rotation.z = Math.PI / 2;
+      rod.position.set(0, 1.08, 0.14); wg.add(rod);
+      [-1.38, 1.38].forEach(cx => {
+        const curt = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.2, 0.14), curtainMat);
+        curt.position.set(cx, -0.02, 0.14); wg.add(curt);
+      });
+      // Cute flower pot on the windowsill
+      const fp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.18, 7), woodLight);
+      fp.position.set(0.45, -0.76, 0.16); wg.add(fp);
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 6), potPlantMat);
+      fl.position.set(0.45, -0.6, 0.16); wg.add(fl);
+      const fb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), flowerDotMat);
+      fb.position.set(0.45, -0.49, 0.18); wg.add(fb);
+      grp.add(wg);
+    };
+    [-6.5, 6.5].forEach(wx => {
+      [2.0, 5.5].forEach(wy => addDetailedWindow(wx, wy, -HD + 0.25, 0));
     });
+    // Side windows for extra light & liveliness
+    addDetailedWindow(-HW + 0.25, 5.5, -5.2, Math.PI / 2);
+    addDetailedWindow(HW - 0.25, 5.5, -5.2, -Math.PI / 2);
+
+    // Ornate hanging crystal chandelier in the center
+    const chandGrp = new THREE.Group();
+    chandGrp.position.set(0, 7.2, 1.5);
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6), goldMat);
+    chain.position.y = 0.65; chandGrp.add(chain);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 8, 18), goldMat);
+    ring.rotation.x = Math.PI / 2; chandGrp.add(ring);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: 0xfff5c0 }));
+      bulb.position.set(Math.cos(a) * 0.75, -0.1, Math.sin(a) * 0.75);
+      chandGrp.add(bulb);
+    }
+    grp.add(chandGrp);
+
+    // Decorative framed wall paintings + indoor potted plants
+    const addPlant = (px, py, pz) => {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.45, 8), woodLight);
+      pot.position.set(px, py + 0.22, pz); grp.add(pot);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), potPlantMat);
+      bush.position.set(px, py + 0.75, pz); grp.add(bush);
+    };
+    addPlant(-2.8, 0, HD - 1.0);
+    addPlant(2.8, 0, HD - 1.0);
+    addPlant(-HW + 1.0, upperH, -2.4);
+    addPlant(HW - 1.0, upperH, -2.4);
+
+    // Framed picture above the fireplace / wall
+    const picFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 1.55), goldMat);
+    picFrame.position.set(-HW + 0.28, 3.05, 1.5); grp.add(picFrame);
+    const picArt = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.95), new THREE.MeshBasicMaterial({ color: P.rug1 }));
+    picArt.position.set(-HW + 0.34, 3.05, 1.5);
+    picArt.rotation.y = Math.PI / 2; grp.add(picArt);
 
     // Exit door at South wall (+HD)
     const exitPivot = new THREE.Group();
@@ -512,6 +588,216 @@ export class BlueHouseInterior {
     sSign.position.set(6.8, upperH + 3.1, -5.8);
     grp.add(sSign);
 
+    // Extra table plates & teacups in the kitchen
+    [-0.7, 0.7].forEach(ox => {
+      const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.04, 10), trimMat);
+      pl.position.set(5.4 + ox, 0.98, 2.4); grp.add(pl);
+    });
+
+    // ==========================================
+    // BLUE HOUSE SPECIALS: GLOWING AQUARIUM & PLAY CORNER WITH TOYS!
+    // ==========================================
+    if (entry.spec.id === 'house1') {
+      // 1. Glowing Aquarium with animated tropical fish & bubbles (center-left)
+      const aq = new THREE.Group();
+      aq.position.set(-3.4, 0, -0.2);
+
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 1.1), woodDark);
+      stand.position.y = 0.48; aq.add(stand);
+
+      const glassMat = new THREE.MeshLambertMaterial({
+        color: 0x72efdd,
+        emissive: 0x0077b6,
+        emissiveIntensity: 0.45,
+        transparent: true,
+        opacity: 0.52
+      });
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.45, 0.92), glassMat);
+      tank.position.y = 1.68; aq.add(tank);
+
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.14, 1.05), woodDark);
+      lid.position.y = 2.46; aq.add(lid);
+
+      // Sandy bottom + colorful coral + seaweed
+      const sand = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.16, 0.8), new THREE.MeshLambertMaterial({ color: 0xf4d58d }));
+      sand.position.y = 1.04; aq.add(sand);
+      const coralCols = [0xff6fae, 0xff9e00, 0x9d4edd];
+      [-0.95, 0.1, 0.9].forEach((cx0, ci) => {
+        const cor = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshLambertMaterial({ color: coralCols[ci] }));
+        cor.position.set(cx0, 1.2, (ci % 2 - 0.5) * 0.25); aq.add(cor);
+      });
+      [-0.45, 0.55].forEach(sx => {
+        const weed = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.72, 5), potPlantMat);
+        weed.position.set(sx, 1.42, -0.18); aq.add(weed);
+      });
+
+      // 5 Animated Swimming Fish!
+      const fishCols = [0xff7b00, 0xffd166, 0xff4d94, 0x4cc9f0, 0x80ed99];
+      for (let f = 0; f < 5; f++) {
+        const fg = new THREE.Group();
+        const fMat = new THREE.MeshLambertMaterial({ color: fishCols[f], emissive: fishCols[f], emissiveIntensity: 0.35 });
+        const fBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), fMat);
+        fBody.scale.set(1.5, 0.85, 0.65); fg.add(fBody);
+        const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 4), fMat);
+        fTail.rotation.z = Math.PI / 2;
+        fTail.position.x = -0.16; fg.add(fTail);
+        const baseY = 1.35 + (f % 3) * 0.32;
+        const baseZ = (f % 2 - 0.5) * 0.34;
+        fg.position.set(0, baseY, baseZ);
+        aq.add(fg);
+        entry.aquariumFish.push({ mesh: fg, baseY, baseZ, speed: 0.55 + f * 0.14, ph: f * 1.4, range: 1.05 });
+      }
+
+      // Rising aquarium bubbles
+      const aBubMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.8 });
+      for (let b = 0; b < 5; b++) {
+        const ab = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), aBubMat);
+        ab.position.set(-0.8 + b * 0.4, 1.15, 0.1);
+        aq.add(ab);
+        entry.aquariumBubbles.push({ mesh: ab, baseY: 1.12, ph: b * 0.22 });
+      }
+
+      const aqLight = new THREE.PointLight(0x4cc9f0, 1.5, 10);
+      aqLight.position.set(0, 1.8, 0.6); aq.add(aqLight);
+
+      const aqSign = signOf('🐠 Aquarium');
+      aqSign.scale.set(2.1, 0.52, 1);
+      aqSign.position.set(0, 2.95, 0); aq.add(aqSign);
+      grp.add(aq);
+
+      // 2. Cozy Play Corner with Toys (front-left corner!)
+      const play = new THREE.Group();
+      play.position.set(-7.6, 0, 6.8);
+
+      const playMat = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.05, 3.2), new THREE.MeshLambertMaterial({ color: 0xffe599 }));
+      playMat.position.y = 0.025; play.add(playMat);
+
+      // Colorful wooden toy chest
+      const toyChest = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.72, 0.85), new THREE.MeshLambertMaterial({ color: 0xff6fae }));
+      toyChest.position.set(-1.3, 0.38, 1.0); play.add(toyChest);
+      const chestLid = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.14, 0.92), new THREE.MeshLambertMaterial({ color: 0xffd166 }));
+      chestLid.position.set(-1.3, 0.78, 1.0); play.add(chestLid);
+
+      // Stacked colorful building blocks (Bauklötze)
+      const blkCols = [0xff4d6d, 0x4cc9f0, 0xffd166, 0x52b788, 0xc77dff];
+      [[0.4, 0.2, 0.2], [0.85, 0.2, 0.25], [0.62, 0.58, 0.22], [1.25, 0.2, -0.35], [0.62, 0.96, 0.22]].forEach(([bx, by, bz], bi) => {
+        const blk = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), new THREE.MeshLambertMaterial({ color: blkCols[bi] }));
+        blk.position.set(bx, by, bz);
+        blk.rotation.y = bi * 0.35;
+        play.add(blk);
+      });
+
+      // Cute plush teddy bear sitting on the play mat
+      const teddy = new THREE.Group();
+      teddy.position.set(-0.35, 0.05, -0.45);
+      const fur = new THREE.MeshLambertMaterial({ color: 0xc68b59, flatShading: true });
+      const tBody = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), fur);
+      tBody.position.y = 0.28; teddy.add(tBody);
+      const tHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), fur);
+      tHead.position.y = 0.64; teddy.add(tHead);
+      [-0.16, 0.16].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), fur);
+        ear.position.set(ex, 0.82, 0); teddy.add(ear);
+      });
+      play.add(teddy);
+
+      // Colorful bouncy play ball + mini toy train
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshLambertMaterial({ color: 0x4cc9f0 }));
+      ball.position.set(1.4, 0.28, 0.65); play.add(ball);
+      const trainEngine = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.34, 0.3), new THREE.MeshLambertMaterial({ color: 0xff595e }));
+      trainEngine.position.set(-1.1, 0.2, -0.8); play.add(trainEngine);
+      const trainChimney = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.24, 6), new THREE.MeshLambertMaterial({ color: 0xffd166 }));
+      trainChimney.position.set(-0.92, 0.42, -0.8); play.add(trainChimney);
+
+      const pSign = signOf('🧸 Spielecke');
+      pSign.scale.set(2.2, 0.55, 1);
+      pSign.position.set(0, 1.95, 0); play.add(pSign);
+      grp.add(play);
+    } else {
+      // Pink House cozy plushie & tea-party nook in the front-left corner!
+      const nook = new THREE.Group();
+      nook.position.set(-7.6, 0, 6.8);
+      const nMat = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), new THREE.MeshLambertMaterial({ color: 0xffc6e0 }));
+      nMat.rotation.x = -Math.PI / 2;
+      nMat.position.y = 0.03; nook.add(nMat);
+      const teaTable = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 14), trimMat);
+      teaTable.position.y = 0.52; nook.add(teaTable);
+      const teaLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.5, 8), trimMat);
+      teaLeg.position.y = 0.25; nook.add(teaLeg);
+      const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshLambertMaterial({ color: 0xff5c9e }));
+      teapot.position.y = 0.72; nook.add(teapot);
+      const nSign = signOf('🫖 Tee-Ecke');
+      nSign.scale.set(2.1, 0.52, 1);
+      nSign.position.set(0, 1.85, 0); nook.add(nSign);
+      grp.add(nook);
+
+      // Lots of lush flower pots & colorful blooming flowers throughout the Pink House!
+      const potColors = [0xffb3d6, 0xffffff, 0xff85bc, 0xf7c59f];
+      const blossomColors = [0xff4d94, 0xff85c0, 0xffd166, 0xc77dff, 0xff9ec9, 0xfff0f7];
+      const addFlowerPot = (fx, fy0, fz, sc = 1) => {
+        const fg = new THREE.Group();
+        fg.position.set(fx, fy0, fz);
+        fg.scale.setScalar(sc);
+        const pot = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.2, 0.36, 9),
+          new THREE.MeshLambertMaterial({ color: potColors[Math.abs(Math.round(fx + fz)) % potColors.length], flatShading: true })
+        );
+        pot.position.y = 0.18; fg.add(pot);
+        const bush = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 7), potPlantMat);
+        bush.position.y = 0.48; fg.add(bush);
+        for (let b = 0; b < 5; b++) {
+          const a = (b / 5) * Math.PI * 2;
+          const bl = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 7, 6),
+            new THREE.MeshLambertMaterial({
+              color: blossomColors[(b + Math.abs(Math.round(fx))) % blossomColors.length],
+              emissive: 0xff4d94,
+              emissiveIntensity: 0.22
+            })
+          );
+          bl.position.set(Math.cos(a) * 0.22, 0.62 + (b % 2) * 0.12, Math.sin(a) * 0.22);
+          fg.add(bl);
+        }
+        grp.add(fg);
+      };
+      // Ground floor & upper floor abundant flower pots + balcony railing flowers
+      [
+        [-9.6, 0, -0.8, 1.15], [-3.4, 0, -0.4, 1.25], [-1.9, 0, 5.8, 1.0],
+        [2.2, 0, 5.8, 1.0], [9.2, 0, -0.8, 1.15], [3.4, 0, 0.2, 1.05],
+        [-9.2, 0, 8.0, 1.1], [9.0, 0, 8.0, 1.1], [-4.2, 0, 3.6, 0.9],
+        [-7.5, upperH, -2.1, 0.95], [-4.5, upperH, -2.1, 0.95], [-2.4, upperH, -2.1, 0.95],
+        [2.4, upperH, -2.1, 0.95], [4.8, upperH, -2.1, 0.95], [7.8, upperH, -2.1, 0.95],
+        [-3.2, upperH, -8.1, 1.1], [3.2, upperH, -8.1, 1.1], [9.5, upperH, -7.8, 1.15]
+      ].forEach(([fx, fy0, fz, sc]) => addFlowerPot(fx, fy0, fz, sc));
+
+      // Spinning Pink & White Ceiling Fan overhead!
+      const fanGrp = new THREE.Group();
+      fanGrp.position.set(0, 7.65, 1.5);
+      const fanRod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), trimMat);
+      fanRod.position.y = 0.45; fanGrp.add(fanRod);
+
+      const fanRotor = new THREE.Group();
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.26, 12), goldMat);
+      fanRotor.add(hub);
+      const fanLamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff5d6 }));
+      fanLamp.position.y = -0.22; fanRotor.add(fanLamp);
+      const bladeMat = new THREE.MeshLambertMaterial({ color: 0xffaad1, flatShading: true });
+      const bladeTrim = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+      for (let b = 0; b < 5; b++) {
+        const a = (b / 5) * Math.PI * 2;
+        const bHolder = new THREE.Group();
+        bHolder.rotation.y = a;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.05, 0.34), b % 2 === 0 ? bladeMat : bladeTrim);
+        blade.position.set(1.05, 0, 0);
+        blade.rotation.x = 0.14;
+        bHolder.add(blade);
+        fanRotor.add(bHolder);
+      }
+      fanGrp.add(fanRotor);
+      grp.add(fanGrp);
+      entry.ceilingFan = fanRotor;
+    }
+
     g.scene.add(grp);
   }
 
@@ -586,6 +872,21 @@ export class BlueHouseInterior {
           b.mesh.position.y = b.baseY + u * 0.75;
           b.mesh.scale.setScalar(1 - u * 0.5);
         });
+        entry.aquariumFish.forEach(f => {
+          const s = Math.sin(t * f.speed + f.ph);
+          const c = Math.cos(t * f.speed + f.ph);
+          f.mesh.position.x = s * f.range;
+          f.mesh.position.y = f.baseY + Math.sin(t * 2.2 + f.ph) * 0.07;
+          f.mesh.rotation.y = c >= 0 ? 0 : Math.PI;
+        });
+        entry.aquariumBubbles.forEach(b => {
+          const u = (t * 0.65 + b.ph) % 1;
+          b.mesh.position.y = b.baseY + u * 1.15;
+          b.mesh.scale.setScalar(0.6 + u * 0.6);
+        });
+        if (entry.ceilingFan) {
+          entry.ceilingFan.rotation.y = t * 3.4;
+        }
       }
     }
 
