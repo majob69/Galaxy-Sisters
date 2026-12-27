@@ -731,6 +731,35 @@ button:focus, .clickable:focus {
   touch-action: none;
 }
 
+.start-actions-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.start-actions-row .btn-start {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.btn-new-game {
+  background: linear-gradient(135deg, #ff70a6, #c77dff) !important;
+  flex: 0.72 !important;
+  font-size: 0.92rem !important;
+  padding: 12px 14px !important;
+}
+
+.btn-slots,
+.btn-settings-main {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 14px !important;
+  font-size: 0.92rem !important;
+  background: linear-gradient(135deg, rgba(84, 52, 148, 0.9), rgba(140, 72, 185, 0.9)) !important;
+  border: 1.5px solid rgba(255, 210, 240, 0.45) !important;
+}
+
 .camera-zoom-control {
   display: flex;
   align-items: center;

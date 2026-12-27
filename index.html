@@ -72,8 +72,19 @@
           <div class="feature-tag">🪐 Planeta Unsichtbar</div>
           <div class="feature-tag">🎵 Dynamische Musik</div>
         </div>
-        <button id="btn-start-game" class="btn-start clickable" type="button" disabled style="opacity:0.75" data-label="<span>🚀</span> ABENTEUER STARTEN">
-          <span>⏳</span> Wird geladen …
+        <div class="start-actions-row">
+          <button id="btn-start-game" class="btn-start clickable" type="button" disabled style="opacity:0.75" data-label="<span>🚀</span> ABENTEUER STARTEN">
+            <span>⏳</span> Wird geladen …
+          </button>
+          <button id="btn-new-game" class="btn-start btn-new-game clickable" type="button" title="Neues Abenteuer von vorne starten (deine 4 Spielstände bleiben erhalten)">
+            <span>🆕</span> Neues Spiel
+          </button>
+        </div>
+        <button id="btn-save-slots" class="btn-start btn-slots clickable" type="button" title="Bis zu 4 Spielstände speichern & laden">
+          <span>💾</span> Spielstände (4)
+        </button>
+        <button id="btn-main-settings" class="btn-start btn-settings-main clickable" type="button" title="Grafik, Audio, Lied & Steuerung einstellen">
+          <span>⚙️</span> Einstellungen
         </button>
 
         <details class="howto">
@@ -207,6 +218,7 @@
           <button class="sister-btn clickable" id="btn-boss2" style="font-size:0.75rem; padding: 4px 10px;">🦋 Boss 2 Info</button>
           <button class="sister-btn clickable" id="btn-sound" style="font-size:0.75rem; padding: 4px 10px;">🔊 Audio: An</button>
           <button class="sister-btn clickable" id="btn-graphics" style="font-size:0.75rem; padding: 4px 10px;">✨ Grafik: Hoch</button>
+          <button class="sister-btn clickable" id="btn-save-slots-ingame" style="font-size:0.75rem; padding: 4px 10px;" title="Bis zu 4 Spielstände speichern & laden">💾 Spielstände (4)</button>
           <button class="sister-btn clickable" id="btn-save-export" style="font-size:0.75rem; padding: 4px 10px;" title="Spielstand als Datei speichern">💾 Sichern</button>
           <button class="sister-btn clickable" id="btn-save-import" style="font-size:0.75rem; padding: 4px 10px;" title="Spielstand aus Datei laden">📂 Laden</button>
           <button class="sister-btn clickable" id="btn-save-reset" style="font-size:0.75rem; padding: 4px 10px;" title="Alles zurücksetzen">🗑️ Neues Spiel</button>

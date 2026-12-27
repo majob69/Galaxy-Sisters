@@ -14,10 +14,14 @@ import { Pet } from './pet.js';
 import { StarCastle } from './castle.js';
 
 const KEY = 'gs-save-v1';
+const SLOTS_KEY = 'gs-save-slots-v1';
 const QUEST_KEY = 'gs-quests-v1';
 const PROGRESS_KEY = 'gs-progress-v1';
 const GRAPHICS_KEY = 'gs-graphics';
 const INVENTORY_KEY = 'gs-inventory-v1';
+const ESTATE_KEY = 'gs-sakura-estate-v1';
+const ALL_ACTIVE_KEYS = [KEY, QUEST_KEY, PROGRESS_KEY, INVENTORY_KEY, ESTATE_KEY, 'gs-house-v1', 'gs-forest-v1', 'gs-challenges-v1', 'gs-pet-v1', 'gs-castle-v1'];
+const SISTER_LABELS = ['🌙 Luna', '⭐ Stella', '☀️ Sol', '🪐 Planeta'];
 // world parts that check their own data (their load() reads the key and returns clean state or null)
 const PARTS = [
   { name: 'house', key: 'gs-house-v1', load: Houses.prototype.load },
@@ -34,7 +38,9 @@ export class SaveGame {
     this.game = game;
     this.timer = 15;
     this.fileInput = document.getElementById('save-file');
+    this.buildSlotsUI();
     this.wire();
+    this.wireMainMenu();
     window.addEventListener('pagehide', () => this.save());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   }
@@ -246,5 +252,242 @@ export class SaveGame {
         reader.readAsText(file);
       });
     }
+  }
+
+  // ---------- Main Menu Buttons: New Game, 4 Save Slots & Settings ----------
+  wireMainMenu() {
+    const on = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => { fn(); el.blur(); });
+    };
+    on('btn-new-game', () => this.startNewGame());
+    on('btn-save-slots', () => this.openSlotsModal());
+    on('btn-save-slots-ingame', () => this.openSlotsModal());
+    on('btn-main-settings', () => this.openSettingsModal());
+  }
+
+  startNewGame() {
+    if (!window.confirm('Neues Spiel starten? Dein aktueller aktiver Fortschritt wird zurückgesetzt (deine 4 gespeicherten Spielstände bleiben sicher erhalten!).')) return;
+    try {
+      ALL_ACTIVE_KEYS.forEach(k => localStorage.removeItem(k));
+    } catch (e) { /* ignore */ }
+    this.skipSaveOnUnload = true;
+    location.reload();
+  }
+
+  readSlots() {
+    try {
+      const raw = localStorage.getItem(SLOTS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return [0, 1, 2, 3].map(i => arr[i] || null);
+      }
+    } catch (e) { /* ignore */ }
+    return [null, null, null, null];
+  }
+
+  writeSlots(slots) {
+    try { localStorage.setItem(SLOTS_KEY, JSON.stringify(slots)); } catch (e) { /* ignore */ }
+  }
+
+  saveToSlot(idx) {
+    this.save();
+    const g = this.game;
+    const data = {};
+    ALL_ACTIVE_KEYS.forEach(k => {
+      try {
+        const val = localStorage.getItem(k);
+        if (val !== null) data[k] = val;
+      } catch (e) { /* ignore */ }
+    });
+    const slots = this.readSlots();
+    slots[idx] = {
+      savedAt: Date.now(),
+      sister: SISTER_LABELS[g.activeSisterIdx] || '🌙 Luna',
+      coins: g.inventory ? g.inventory.coins : 0,
+      level: g.progression ? g.progression.level : 1,
+      data
+    };
+    this.writeSlots(slots);
+    g.showToast(`💾 Spielstand ${idx + 1} gespeichert!`, 3000);
+    this.renderSlotsModal();
+  }
+
+  loadFromSlot(idx) {
+    const slots = this.readSlots();
+    const slot = slots[idx];
+    if (!slot || !slot.data) return;
+    try {
+      ALL_ACTIVE_KEYS.forEach(k => {
+        if (slot.data[k] !== undefined) localStorage.setItem(k, slot.data[k]);
+        else localStorage.removeItem(k);
+      });
+    } catch (e) { /* ignore */ }
+    this.skipSaveOnUnload = true;
+    location.reload();
+  }
+
+  deleteSlot(idx) {
+    if (!window.confirm(`Spielstand ${idx + 1} wirklich löschen?`)) return;
+    const slots = this.readSlots();
+    slots[idx] = null;
+    this.writeSlots(slots);
+    this.renderSlotsModal();
+  }
+
+  buildSlotsUI() {
+    const makeModal = (id) => {
+      const m = document.createElement('div');
+      m.id = id;
+      m.className = 'album-modal shop-modal';
+      m.style.zIndex = '120';
+      const card = document.createElement('div');
+      card.className = 'album-card';
+      m.appendChild(card);
+      m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('open'); });
+      document.body.appendChild(m);
+      return { modal: m, card };
+    };
+    const s = makeModal('save-slots-modal');
+    this.slotsModal = s.modal;
+    this.slotsCard = s.card;
+    const cfg = makeModal('main-settings-modal');
+    this.settingsModal = cfg.modal;
+    this.settingsCard = cfg.card;
+  }
+
+  openSlotsModal() {
+    this.slotsModal.classList.add('open');
+    this.renderSlotsModal();
+  }
+
+  renderSlotsModal() {
+    const slots = this.readSlots();
+    this.slotsCard.innerHTML = '';
+
+    const head = document.createElement('div');
+    head.className = 'album-head';
+    head.innerHTML = '<h2>💾 Spielstände (4 Speicherplätze)</h2>';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'album-close clickable';
+    close.textContent = '✕';
+    close.addEventListener('click', () => this.slotsModal.classList.remove('open'));
+    head.appendChild(close);
+    this.slotsCard.appendChild(head);
+
+    const p = document.createElement('p');
+    p.className = 'shop-greet';
+    p.textContent = 'Speichere bis zu 4 verschiedene Spielstände und lade sie jederzeit wieder!';
+    this.slotsCard.appendChild(p);
+
+    const list = document.createElement('div');
+    list.className = 'shop-list';
+    slots.forEach((slot, i) => {
+      const row = document.createElement('div');
+      row.className = 'shop-row';
+      const dateStr = slot ? new Date(slot.savedAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      row.innerHTML =
+        `<div class="shop-item-info"><span class="shop-item-icon">${slot ? '⭐' : '⬜'}</span><div>` +
+        `<div class="shop-item-name">Spielstand ${i + 1}</div>` +
+        `<div class="shop-item-sub">${slot ? `${slot.sister} · Lvl ${slot.level} · 🪙 ${slot.coins} · ${dateStr}` : 'Leer – noch nichts gespeichert'}</div>` +
+        `</div></div>`;
+
+      const btns = document.createElement('div');
+      btns.style.display = 'flex';
+      btns.style.gap = '6px';
+
+      const bSave = document.createElement('button');
+      bSave.type = 'button';
+      bSave.className = 'shop-buy clickable';
+      bSave.textContent = '💾 Speichern';
+      bSave.addEventListener('click', () => this.saveToSlot(i));
+      btns.appendChild(bSave);
+
+      if (slot) {
+        const bLoad = document.createElement('button');
+        bLoad.type = 'button';
+        bLoad.className = 'shop-buy clickable';
+        bLoad.textContent = '📂 Laden';
+        bLoad.addEventListener('click', () => this.loadFromSlot(i));
+        btns.appendChild(bLoad);
+
+        const bDel = document.createElement('button');
+        bDel.type = 'button';
+        bDel.className = 'shop-buy clickable';
+        bDel.textContent = '🗑️';
+        bDel.title = 'Löschen';
+        bDel.addEventListener('click', () => this.deleteSlot(i));
+        btns.appendChild(bDel);
+      }
+
+      row.appendChild(btns);
+      list.appendChild(row);
+    });
+    this.slotsCard.appendChild(list);
+  }
+
+  openSettingsModal() {
+    this.settingsModal.classList.add('open');
+    this.renderSettingsModal();
+  }
+
+  renderSettingsModal() {
+    this.settingsCard.innerHTML = '';
+
+    const head = document.createElement('div');
+    head.className = 'album-head';
+    head.innerHTML = '<h2>⚙️ Einstellungen</h2>';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'album-close clickable';
+    close.textContent = '✕';
+    close.addEventListener('click', () => this.settingsModal.classList.remove('open'));
+    head.appendChild(close);
+    this.settingsCard.appendChild(head);
+
+    const list = document.createElement('div');
+    list.className = 'shop-list';
+
+    const addSettingRow = (icon, title, sub, targetBtnId) => {
+      const target = document.getElementById(targetBtnId);
+      const row = document.createElement('div');
+      row.className = 'shop-row';
+      row.innerHTML =
+        `<div class="shop-item-info"><span class="shop-item-icon">${icon}</span><div>` +
+        `<div class="shop-item-name">${title}</div>` +
+        `<div class="shop-item-sub">${sub}</div>` +
+        `</div></div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shop-buy clickable';
+      btn.textContent = target ? target.textContent : 'Umschalten';
+      btn.addEventListener('click', () => {
+        if (target) target.click();
+        setTimeout(() => { btn.textContent = target ? target.textContent : 'Umschalten'; }, 40);
+      });
+      row.appendChild(btn);
+      list.appendChild(row);
+    };
+
+    addSettingRow('✨', 'Grafik', 'Qualität & Leistung anpassen', 'btn-graphics');
+    addSettingRow('🔊', 'Audio', 'Musik & Soundeffekte an/aus', 'btn-sound');
+    addSettingRow('🎵', 'Lied', 'Tages-Lied wechseln', 'btn-music');
+    addSettingRow('🎥', 'Kamera-Steuerung', 'Automatisches Folgen beim Laufen', 'btn-camfollow');
+
+    // Controls summary card right inside Settings
+    const ctrl = document.createElement('div');
+    ctrl.className = 'shop-row';
+    ctrl.style.flexDirection = 'column';
+    ctrl.style.alignItems = 'flex-start';
+    ctrl.style.gap = '6px';
+    ctrl.innerHTML =
+      '<div class="shop-item-name">⌨️ Steuerung</div>' +
+      '<div class="shop-item-sub"><b>W A S D / Joystick:</b> Laufen · <b>Leertaste:</b> Springen & Doppelsprung</div>' +
+      '<div class="shop-item-sub"><b>E / R:</b> Kräfte 1 & 2 · <b>1–4 / Q:</b> Schwester wechseln · <b>F:</b> Interagieren</div>' +
+      '<div class="shop-item-sub"><b>I:</b> Inventar · <b>M:</b> Weltkarte · <b>P:</b> Foto-Modus · <b>Maus / Zoom-Leiste:</b> Kamera</div>';
+    list.appendChild(ctrl);
+
+    this.settingsCard.appendChild(list);
   }
 }

@@ -455,9 +455,10 @@ export class EnchantedForest {
 
     root.add(bakeStaticGroup(statics));
 
-    // Build the Shimmering Pink-Gold River, Ornate Bridge & Purple-Pink-Gold Butterflies!
+    // Build the Shimmering Pink-Gold River, Ornate Bridge, Extra Details & Purple-Pink-Gold Butterflies!
     this.buildPinkGoldRiver(root);
     this.buildForestBridge(root);
+    this.buildExtraMagicDetails(root, rng);
     this.buildForestButterflies(root, rng);
 
     // floating lights (purple, pink & gold fireflies across the expanded forest)
@@ -738,6 +739,76 @@ export class EnchantedForest {
     bg.add(bLight);
 
     root.add(bg);
+  }
+
+  // ---------- Extra Magical Details: Moon Wishing Fountain, Glowing Moss Arches, Floating Fairy Lanterns & Stump Seats ----------
+  buildExtraMagicDetails(root, rng) {
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x6a558c, flatShading: true });
+    const marbleMat = new THREE.MeshLambertMaterial({ color: 0xf1e6ff, flatShading: true });
+    const goldMat = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x8a6000, emissiveIntensity: 0.4, flatShading: true });
+    const moonWater = new THREE.MeshLambertMaterial({ color: 0x72efdd, emissive: 0x4cc9f0, emissiveIntensity: 0.65 });
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x4a2f59, flatShading: true });
+
+    // 1. Enchanted Moon Wishing Fountain in the southwestern glade (x = 554, z = 34)
+    const fx = FOREST.x - 46;
+    const fz = 34;
+    const fy = forestHeight(fx, fz);
+    const fg = new THREE.Group();
+    fg.position.set(fx, fy, fz);
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 0.95, 16), marbleMat);
+    basin.position.y = 0.48; fg.add(basin);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.8, 20), moonWater);
+    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.96; fg.add(pool);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.2, 8, 28), goldMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 1.02; fg.add(rim);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 2.5, 10), stoneMat);
+    spire.position.y = 1.5; fg.add(spire);
+    const moonGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: 0xa0f0ff }));
+    moonGem.position.y = 3.2; fg.add(moonGem);
+    this.moonFountainGem = moonGem;
+    const fLight = new THREE.PointLight(0x72efdd, 2.0, 22);
+    fLight.position.y = 3.2; fg.add(fLight);
+    // Cozy glowing tree-stump seats around the Moon Fountain
+    for (let s = 0; s < 4; s++) {
+      const a = (s / 4) * Math.PI * 2 + 0.4;
+      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 0.65, 8), woodMat);
+      stump.position.set(Math.cos(a) * 5.2, 0.32, Math.sin(a) * 5.2);
+      fg.add(stump);
+    }
+    root.add(fg);
+    this.game.colliders.push({ type: 'cylinder', x: fx, z: fz, radius: 3.3, minY: fy - 1, maxY: fy + 4 });
+
+    // 2. Two Glowing Moss & Pink-Gold Flower Arches over the main trail to the Heart of the Forest
+    [25, 12].forEach(az => {
+      const ay = forestHeight(FOREST.x, az);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.28, 8, 24, Math.PI), stoneMat);
+      arch.position.set(FOREST.x, ay + 0.2, az);
+      root.add(arch);
+      for (let k = 0; k <= 6; k++) {
+        const a = (k / 6) * Math.PI;
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), k % 2 === 0 ? goldMat : new THREE.MeshBasicMaterial({ color: 0xff85c0 }));
+        orb.position.set(FOREST.x + Math.cos(a) * 3.6, ay + 0.2 + Math.sin(a) * 3.6, az);
+        root.add(orb);
+      }
+    });
+
+    // 3. 18 Floating Glowing Fairy Lantern Orbs drifting gently in the twilight air
+    const orbCols = [0xff85c0, 0xffd166, 0xc77dff, 0x72efdd];
+    this.floatingOrbs = [];
+    for (let i = 0; i < 18; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = 10 + rng() * (FOREST.r - 18);
+      const ox = FOREST.x + Math.cos(a) * r;
+      const oz = FOREST.z + Math.sin(a) * r;
+      const oy = forestHeight(ox, oz) + 2.8 + rng() * 3.8;
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.24 + (i % 3) * 0.06, 0),
+        new THREE.MeshBasicMaterial({ color: orbCols[i % 4] })
+      );
+      orb.position.set(ox, oy, oz);
+      root.add(orb);
+      this.floatingOrbs.push({ mesh: orb, baseY: oy, ph: rng() * Math.PI * 2 });
+    }
   }
 
   // ---------- 32 Animated Purple-Pink-Gold Butterflies with Gold Trim! ----------
@@ -1365,10 +1436,20 @@ export class EnchantedForest {
       this.riverTex.offset.y = (t * 0.22) % 1;
     }
 
-    // Floating fairy ring crystal
+    // Floating fairy ring crystal, moon fountain gem & drifting fairy lanterns
     if (this.fairyGem) {
       this.fairyGem.rotation.y = t * 0.9;
       this.fairyGem.position.y = forestHeight(FOREST_FAIRY_RING.x, FOREST_FAIRY_RING.z) + 2.2 + Math.sin(t * 2.2) * 0.32;
+    }
+    if (this.moonFountainGem) {
+      this.moonFountainGem.rotation.y = -t * 1.1;
+      this.moonFountainGem.position.y = 3.2 + Math.sin(t * 2.0) * 0.25;
+    }
+    if (this.floatingOrbs) {
+      this.floatingOrbs.forEach(o => {
+        o.mesh.position.y = o.baseY + Math.sin(t * 1.5 + o.ph) * 0.45;
+        o.mesh.rotation.y = t * 1.2 + o.ph;
+      });
     }
 
     // Animated purple-pink-gold butterflies fluttering across the Enchanted Forest

@@ -1109,6 +1109,40 @@ export class Morvanta {
         g.fx.ringWave(this.pos.clone(), new THREE.Color(2.6, 1.8, 0.8), 14, 0.9);
         sfx.victory();
       }
+      // Sister leans against the sealed glowing arena wall and tries to push her way out, but can't!
+      if (awT >= 2.5 && awT < 5.15 && g.playerRig && g.playerGroup) {
+        const pp = g.playerGroup.position;
+        const dx = pp.x - this.center.x;
+        const dz = pp.z - this.center.z;
+        const dist = Math.hypot(dx, dz) || 1;
+        const outX = dx / dist;
+        const outZ = dz / dist;
+        const wallR = ARENA_RADIUS - 1.15;
+        const wallTarget = new THREE.Vector3(
+          this.center.x + outX * wallR,
+          this.groundAt(this.center.x + outX * wallR, this.center.z + outZ * wallR) + 0.05,
+          this.center.z + outZ * wallR
+        );
+        const pu = (awT - 2.5) / 2.65;
+        if (pu < 0.35) {
+          pp.lerp(wallTarget, Math.min(1, delta * 5.5));
+          g.playerGroup.rotation.y = Math.atan2(outX, outZ);
+        } else if (pu < 0.85) {
+          g.playerGroup.rotation.y = Math.atan2(outX, outZ);
+          if (g.playerRig.torso) g.playerRig.torso.rotation.x = 0.28 + Math.sin(awT * 14) * 0.07;
+          if (g.playerRig.arms) {
+            g.playerRig.arms[0].rotation.set(-1.62 + Math.sin(awT * 14) * 0.1, 0.2, 0.12);
+            g.playerRig.arms[1].rotation.set(-1.62 - Math.sin(awT * 14) * 0.1, -0.2, -0.12);
+          }
+          if (Math.random() < delta * 10) {
+            const handPos = pp.clone().add(new THREE.Vector3(outX * 0.65, 1.25, outZ * 0.65));
+            g.fx.burst(handPos, [new THREE.Color(1.8, 0.7, 2.8), new THREE.Color(2.4, 1.4, 2.6)], 5, { speed: 2.2, up: 0.8, size: 0.22, gravity: 0.5 });
+          }
+        } else {
+          if (g.playerRig.torso) g.playerRig.torso.rotation.x *= 0.85;
+          g.playerGroup.rotation.y = Math.atan2(-outX, -outZ);
+        }
+      }
       // Glowing light orb expanding & fading around Morvanta at the light moment (1.65s .. 2.55s)
       if (this.awakenOrb) {
         const showOrb = awT >= 1.55 && awT < 2.6;
