@@ -540,45 +540,48 @@ export class EnchantedForest {
     cs.t += delta;
     g.playerVelY = 0;
     if (g.moveVel) g.moveVel.set(0, 0, 0);
+    this.cutsceneWalking = false;
+
+    const easeInOut = (x) => x * x * (3 - 2 * x);
 
     if (cs.phase === 'grab') {
       const fingers = cs.claw.userData.fingers;
       const wraps = cs.claw.userData.wrapSegments || [];
-      if (cs.t < 0.65) {
-        // 1a. Giant claw & wrapping arm lunge out of the portal toward the player
-        const u = Math.min(1, cs.t / 0.65);
+      if (cs.t < 1.0) {
+        // 1a. Giant claw & wrapping arm emerge smoothly from the portal
+        const u = Math.min(1, cs.t / 1.0);
         const ease = 1 - Math.pow(1 - u, 3);
         const targetPos = cs.playerStart.clone().add(new THREE.Vector3(0, 1.0, 0));
         cs.claw.position.lerpVectors(cs.portalPos, targetPos, ease * 0.92);
         cs.claw.lookAt(targetPos);
         fingers.forEach(f => { f.pivot.rotation.x = -0.35; });
         wraps.forEach(w => { w.pivot.rotation.y = w.side * -0.9; w.pivot.scale.setScalar(0.75 + u * 0.25); });
-      } else if (cs.t < 1.15) {
-        // 1b. Both the 5 claw fingers AND the curving shadow-arm wrap tightly around the sister!
-        const u = (cs.t - 0.65) / 0.5;
-        const ease = u * u * (3 - 2 * u);
+      } else if (cs.t < 1.75) {
+        // 1b. Claw fingers and curved shadow-arm wrap calmly and tightly around the sister
+        const u = (cs.t - 1.0) / 0.75;
+        const ease = easeInOut(u);
         fingers.forEach(f => { f.pivot.rotation.x = -0.35 + ease * 1.25; });
         wraps.forEach(w => { w.pivot.rotation.y = w.side * (-0.9 + ease * 1.35); w.pivot.scale.setScalar(1.0); });
-        if (!cs.snapped && u > 0.35) {
+        if (!cs.snapped && u > 0.4) {
           cs.snapped = true;
           g.fx.burst(pp.clone().add(new THREE.Vector3(0, 1, 0)), [new THREE.Color(1.8, 0.6, 2.6)], 36, { speed: 5, up: 2, size: 0.4, gravity: 1 });
           sfx.collect();
         }
-      } else if (cs.t < 1.75) {
-        // 1c. Wrapped tightly in the arm & claw, the sister is yanked straight into the portal vortex!
-        const u = (cs.t - 1.15) / 0.6;
-        const ease = u * u;
+      } else if (cs.t < 2.6) {
+        // 1c. Pulls the sister steadily into the portal vortex
+        const u = (cs.t - 1.75) / 0.85;
+        const ease = easeInOut(u);
         pp.lerpVectors(cs.playerStart, cs.portalPos, ease);
         cs.claw.position.copy(pp).add(new THREE.Vector3(0, 0.95, 0));
-        g.playerGroup.rotation.y += delta * 9;
-        g.playerGroup.rotation.x = ease * 0.65;
-        if (u > 0.72 && this.overlay) {
+        g.playerGroup.rotation.y += delta * 5.2;
+        g.playerGroup.rotation.x = ease * 0.55;
+        if (u > 0.75 && this.overlay) {
           const d = this.overlay.querySelector('div');
           if (d) d.textContent = '🌀 …';
           this.overlay.classList.add('visible');
         }
       } else {
-        // Transition into Part 2: high in the sky over the Enchanted Forest with spiral eyes!
+        // Transition into Part 2: calm sky-fall into the Enchanted Forest with spiral eyes
         g.scene.remove(cs.claw);
         this.inForest = true;
         sfx.zone = 'forest';
@@ -586,50 +589,46 @@ export class EnchantedForest {
         this.returnGate.group.visible = true;
         cs.phase = 'fall';
         cs.t = 0;
-        pp.set(cs.landX, cs.landY + 34, cs.landZ);
-        g.playerGroup.rotation.set(0.75, 0, 0);
+        pp.set(cs.landX, cs.landY + 30, cs.landZ);
+        g.playerGroup.rotation.set(0.65, Math.PI, 0);
         this.setSpiralEyes(true);
         cs.streaks.visible = true;
         if (this.overlay) this.overlay.classList.remove('visible');
       }
-      g.controls.target.set(pp.x, pp.y + 1.2, pp.z);
+      g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.2, pp.z), Math.min(1, delta * 4));
+      g.controls.update();
       return;
     }
 
     if (cs.phase === 'fall') {
-      const fallDur = 2.35;
+      const fallDur = 3.4;
       const u = Math.min(1, cs.t / fallDur);
-      const y = cs.landY + 34 * (1 - u * u);
+      const y = cs.landY + 30 * (1 - u * u);
       pp.set(
-        cs.landX + Math.sin(cs.t * 4.5) * 0.45 * (1 - u),
+        cs.landX + Math.sin(cs.t * 3.0) * 0.35 * (1 - u),
         y,
-        cs.landZ + Math.cos(cs.t * 3.8) * 0.45 * (1 - u)
+        cs.landZ + Math.cos(cs.t * 2.6) * 0.35 * (1 - u)
       );
 
-      // Cute tumbling dive posture + spinning spiral eyes!
-      g.playerGroup.rotation.x = 0.85 * (1 - u * 0.85);
-      g.playerGroup.rotation.z = Math.sin(cs.t * 7) * 0.28 * (1 - u);
-      g.playerGroup.rotation.y = Math.PI + Math.sin(cs.t * 3.2) * 0.45;
+      // Gentle dive posture + spinning spiral eyes
+      g.playerGroup.rotation.x = 0.72 * (1 - u * 0.85);
+      g.playerGroup.rotation.z = Math.sin(cs.t * 4.2) * 0.2 * (1 - u);
+      g.playerGroup.rotation.y = Math.PI + Math.sin(cs.t * 2.2) * 0.32;
       if (this._spirals) {
-        this._spirals.forEach(s => { s.mesh.rotation.z += delta * 11 * s.dir; });
+        this._spirals.forEach(s => { s.mesh.rotation.z += delta * 8.5 * s.dir; });
       }
 
-      // Wind streaks rushing past upward
       cs.streaks.position.copy(pp);
       cs.streaks.children.forEach((ln, i) => {
-        ln.position.y = ((cs.t * 18 + i * 1.1) % 8) - 4;
+        ln.position.y = ((cs.t * 14 + i * 1.1) % 8) - 4;
       });
 
-      // Dynamic camera positioned slightly in front & above so you see her spiral eyes AND the forest below!
-      const camTarget = new THREE.Vector3(pp.x, pp.y + 1.1, pp.z);
-      g.camera.position.set(pp.x + 1.8, pp.y + 2.6, pp.z - 4.8);
-      if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
-      g.prevPlayerPos = pp.clone();
+      const camTarget = new THREE.Vector3(pp.x, pp.y + 1.15, pp.z);
+      g.camera.position.set(pp.x + 1.9, pp.y + 2.4, pp.z - 4.6);
       g.controls.target.copy(camTarget);
       g.controls.update();
 
       if (u >= 1) {
-        // Touchdown in the Zauberwald -> transition directly into Part 3 (walk in & look around)!
         g.scene.remove(cs.streaks);
         this.setSpiralEyes(false);
         pp.set(cs.landX, cs.landY + 0.05, cs.landZ);
@@ -640,80 +639,90 @@ export class EnchantedForest {
         cs.phase = 'lookaround';
         cs.t = 0;
         cs.walkStart = pp.clone();
-        cs.walkEnd = new THREE.Vector3(cs.landX, forestHeight(cs.landX, cs.landZ - 5.5), cs.landZ - 5.5);
-        g.showToast('🌲 Du bist im Zauberwald gelandet …', 2600);
+        cs.walkEnd = new THREE.Vector3(cs.landX, forestHeight(cs.landX, cs.landZ - 9.0), cs.landZ - 9.0);
+        g.camera.position.set(pp.x + 3.2, pp.y + 2.6, pp.z + 5.6);
+        g.controls.target.set(pp.x, pp.y + 1.4, pp.z - 1.0);
+        g.showToast('🌲 Du bist im Zauberwald gelandet …', 3200);
       }
       return;
     }
 
     if (cs.phase === 'lookaround') {
-      const dur = 3.1;
-      const u = Math.min(1, cs.t / dur);
+      const walkDur = 4.0;  // 4 full seconds of genuine animated walking into the forest!
+      const lookDur = 4.4;  // 4.4 seconds of slow head-only look-around, subtle eye widening & face zoom
+      const totalDur = walkDur + lookDur;
       const rig = g.playerRig;
 
-      if (u < 0.46) {
-        // 0..0.46: Real animated walking into the glowing forest (not sliding!)
-        const wu = u / 0.46;
+      if (cs.t < walkDur) {
+        const wu = cs.t / walkDur;
+        this.cutsceneWalking = true;
         pp.lerpVectors(cs.walkStart, cs.walkEnd, wu);
         pp.y = forestHeight(pp.x, pp.z) + 0.05;
         g.playerGroup.rotation.set(0, Math.PI, 0);
-        if (rig) rig.update(delta, { moving: true, grounded: true, swimming: false, velY: 0, downed: false });
-      } else {
-        // 0.46..1.0: Body stays still, ONLY the head gently looks left -> right -> blinks -> eyes widen in awe at the Arena!
-        g.playerGroup.rotation.set(0, Math.PI, 0);
-        if (rig) rig.update(delta, { moving: false, grounded: true, swimming: false, velY: 0, downed: false });
 
-        const lu = (u - 0.46) / 0.54;
+        // Calm, steady side-behind camera gliding alongside her walk
+        const walkCam = new THREE.Vector3(pp.x + 3.1, pp.y + 2.45, pp.z + 4.8);
+        const walkTarget = new THREE.Vector3(pp.x, pp.y + 1.4, pp.z - 1.2);
+        g.camera.position.lerp(walkCam, Math.min(1, delta * 2.2));
+        g.controls.target.lerp(walkTarget, Math.min(1, delta * 3.0));
+        g.controls.update();
+      } else {
+        this.cutsceneWalking = false;
+        g.playerGroup.rotation.set(0, Math.PI, 0);
+        const lu = Math.min(1, (cs.t - walkDur) / lookDur);
+
+        // Body stays still — ONLY her head slowly explores left, up-right, then spots Morvanta's Arena!
         if (rig && rig.head) {
-          if (lu < 0.34) {
-            // Look gently left
-            const a = lu / 0.34;
-            rig.head.rotation.y = Math.sin(a * Math.PI) * 0.62;
-            rig.head.rotation.z = Math.sin(a * Math.PI) * 0.08;
-          } else if (lu < 0.66) {
-            // Look gently right
-            const a = (lu - 0.34) / 0.32;
-            rig.head.rotation.y = -Math.sin(a * Math.PI) * 0.62;
-            rig.head.rotation.z = -Math.sin(a * Math.PI) * 0.08;
+          let hy = 0;
+          let hx = 0;
+          let hz = 0;
+          if (lu < 0.32) {
+            const a = easeInOut(lu / 0.32);
+            hy = Math.sin(a * Math.PI) * 0.56;
+            hx = -Math.sin(a * Math.PI) * 0.08;
+            hz = Math.sin(a * Math.PI) * 0.06;
+          } else if (lu < 0.64) {
+            const a = easeInOut((lu - 0.32) / 0.32);
+            hy = -Math.sin(a * Math.PI) * 0.54;
+            hx = -Math.sin(a * Math.PI) * 0.10;
+            hz = -Math.sin(a * Math.PI) * 0.06;
           } else {
-            // Turn head toward Morvanta's Arena (west / left of forward) & perk up in awe!
-            const a = (lu - 0.66) / 0.34;
-            const ease = a * a * (3 - 2 * a);
-            rig.head.rotation.y = ease * 0.58;
-            rig.head.rotation.x = -ease * 0.14;
-            rig.head.rotation.z = 0;
+            const a = easeInOut((lu - 0.64) / 0.36);
+            hy = a * 0.52;
+            hx = -a * 0.11;
           }
+          rig.head.rotation.set(hx, hy, hz);
         }
 
-        // Cute blink right after stopping, then eyes widen in amazement when spotting the Arena!
+        // Gentle blink, then subtle, natural eye-widening as she notices the Arena
         if (rig && rig.eyes) {
-          let sy = 1.0;
           let sx = 1.0;
-          if (lu > 0.06 && lu < 0.16) {
-            // Crisp blink
-            const bu = (lu - 0.06) / 0.10;
+          let sy = 1.0;
+          if (lu > 0.12 && lu < 0.21) {
+            const bu = (lu - 0.12) / 0.09;
             sy = Math.max(0.08, Math.abs(Math.cos(bu * Math.PI)));
           } else if (lu > 0.68) {
-            // Eyes widen in wonder as she spots Morvanta's Arena!
-            const wu = Math.min(1, (lu - 0.68) / 0.22);
-            sx = 1 + wu * 0.26;
-            sy = 1 + wu * 0.32;
+            const wu = easeInOut(Math.min(1, (lu - 0.68) / 0.28));
+            sx = 1 + wu * 0.13;
+            sy = 1 + wu * 0.16;
           }
           rig.eyes.forEach(e => e.scale.set(sx, sy, 1));
         }
+
+        // Slow, gentle zoom in toward her face so you clearly see her head turning & eyes widening
+        const zoomIn = easeInOut(Math.min(1, lu * 1.15));
+        const faceCam = new THREE.Vector3(
+          pp.x - 0.85 - zoomIn * 0.25,
+          pp.y + 1.75 - zoomIn * 0.08,
+          pp.z - (3.4 - zoomIn * 1.25)
+        );
+        const faceTarget = new THREE.Vector3(pp.x, pp.y + 1.52, pp.z);
+        g.camera.position.lerp(faceCam, Math.min(1, delta * 1.8));
+        g.controls.target.lerp(faceTarget, Math.min(1, delta * 2.5));
+        g.controls.update();
       }
 
-      // Camera frames her face & head look-around clearly from front-side!
-      const camGoal = u < 0.46
-        ? new THREE.Vector3(pp.x + 2.8, pp.y + 2.3, pp.z + 4.8)
-        : new THREE.Vector3(pp.x - 1.6, pp.y + 1.85, pp.z - 2.6);
-      g.camera.position.lerp(camGoal, Math.min(1, delta * 4.5));
-      if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
-      g.prevPlayerPos = pp.clone();
-      g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.45, pp.z), Math.min(1, delta * 5.5));
-      g.controls.update();
-
-      if (u >= 1) {
+      if (cs.t >= totalDur) {
         if (rig && rig.eyes) rig.eyes.forEach(e => e.scale.set(1, 1, 1));
         if (rig && rig.head) rig.head.rotation.set(0, 0, 0);
         cs.phase = 'arena_pan';
@@ -722,39 +731,36 @@ export class EnchantedForest {
         cs.targetFrom = g.controls.target.clone();
         cs.arenaY = forestHeight(FOREST_ARENA.x, FOREST_ARENA.z);
         sfx.magicSkill(2);
-        g.showToast('🦋 Morvantas Lichtung – Die Zauberwald-Arena!', 3400);
+        g.showToast('🦋 Morvantas Lichtung – Die Zauberwald-Arena!', 4200);
       }
       return;
     }
 
     if (cs.phase === 'arena_pan') {
-      const dur = 3.2;
+      const dur = 5.4; // Slow, calm, cinematic pan to the Arena and smoothly back
       const u = Math.min(1, cs.t / dur);
-      const arenaCenter = new THREE.Vector3(FOREST_ARENA.x, cs.arenaY + 2.5, FOREST_ARENA.z);
+      const arenaCenter = new THREE.Vector3(FOREST_ARENA.x, cs.arenaY + 2.4, FOREST_ARENA.z);
       const returnCam = new THREE.Vector3(pp.x, pp.y + 5.5, pp.z + 10);
       const returnTarget = new THREE.Vector3(pp.x, pp.y + 1.6, pp.z);
 
-      if (u < 0.72) {
-        // Sweep dramatically over the glowing trees to showcase the Enchanted Forest Arena!
-        const su = u / 0.72;
-        const ease = su < 0.5 ? 2 * su * su : 1 - Math.pow(-2 * su + 2, 2) / 2;
-        const orbitAng = 0.4 + su * 1.15;
+      if (u < 0.74) {
+        const su = u / 0.74;
+        const ease = easeInOut(su);
+        const driftAng = 0.55 + su * 0.45;
         const arenaCam = new THREE.Vector3(
-          FOREST_ARENA.x + Math.sin(orbitAng) * 26,
-          cs.arenaY + 14.5,
-          FOREST_ARENA.z + Math.cos(orbitAng) * 26
+          FOREST_ARENA.x + Math.sin(driftAng) * 27,
+          cs.arenaY + 14.0,
+          FOREST_ARENA.z + Math.cos(driftAng) * 27
         );
-        g.camera.position.lerpVectors(cs.camFrom, arenaCam, Math.min(1, ease * 1.35));
-        g.controls.target.lerpVectors(cs.targetFrom, arenaCenter, Math.min(1, ease * 1.35));
+        g.camera.position.lerpVectors(cs.camFrom, arenaCam, ease);
+        g.controls.target.lerpVectors(cs.targetFrom, arenaCenter, ease);
+        cs.holdCam = g.camera.position.clone();
+        cs.holdTarget = g.controls.target.clone();
       } else {
-        // Glide smoothly back behind your sister
-        const ru = (u - 0.72) / 0.28;
-        const ease = ru * ru * (3 - 2 * ru);
-        g.camera.position.lerp(returnCam, Math.min(1, delta * 5 + ease * 0.25));
-        g.controls.target.lerp(returnTarget, Math.min(1, delta * 5 + ease * 0.25));
+        const ru = easeInOut((u - 0.74) / 0.26);
+        g.camera.position.lerpVectors(cs.holdCam || cs.camFrom, returnCam, ru);
+        g.controls.target.lerpVectors(cs.holdTarget || cs.targetFrom, returnTarget, ru);
       }
-      if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
-      g.prevPlayerPos = pp.clone();
       g.controls.update();
 
       if (u >= 1) {
@@ -763,7 +769,7 @@ export class EnchantedForest {
         g.prevPlayerPos = pp.clone();
         g.controls.target.copy(returnTarget);
         g.controls.update();
-        g.playerIsMoving = false;
+        this.cutsceneWalking = false;
         this.cutscene = null;
         this.travelling = false;
       }
