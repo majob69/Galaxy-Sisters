@@ -18,6 +18,8 @@ export const ITEMS = {
   berries: { name: 'Sternbeeren', icon: '🫐', kind: 'food', heal: 12, price: 2 },
   soup: { name: 'Kürbissuppe', icon: '🥣', kind: 'food', heal: 40, price: 9 },
   cake: { name: 'Mondkuchen', icon: '🍰', kind: 'food', heal: 60, price: 14 },
+  burger: { name: 'Sternen-Burger', icon: '🍔', kind: 'food', heal: 50, price: 10 },
+  roast_fish: { name: 'Gebratener Fisch', icon: '🐟', kind: 'food', heal: 45, price: 9 },
   fish_small: { name: 'Kleiner Fisch', icon: '🐟', kind: 'food', heal: 20, price: 0 },
   fish_medium: { name: 'Fisch', icon: '🐠', kind: 'food', heal: 30, price: 0 },
   fish_large: { name: 'Großer Fisch', icon: '🐡', kind: 'food', heal: 45, price: 0 },
@@ -39,6 +41,8 @@ export const ITEMS = {
   iron: { name: 'Eisen', icon: '⚙️', kind: 'material', price: 6 },
   copper: { name: 'Kupfer', icon: '🟠', kind: 'material', price: 5 },
   gold: { name: 'Gold', icon: '✨', kind: 'material', price: 12 },
+  flower_bouquet: { name: 'Kirschblüten-Strauß', icon: '💐', kind: 'food', heal: 30, price: 6 },
+  magic_potion: { name: 'Glitzer-Heiltrank', icon: '🧪', kind: 'food', heal: 80, price: 12 },
   // furniture: bought at the building stall or crafted at the workbench, placed in your house or on the building land
   chair: { name: 'Stuhl', icon: '🪑', kind: 'furniture', price: 12, recipe: { wood: 2, rope: 1 } },
   table: { name: 'Tisch', icon: '🟫', kind: 'furniture', price: 16, recipe: { wood: 3, stone: 1 } },

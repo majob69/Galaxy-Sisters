@@ -32,7 +32,8 @@ import { Challenges } from './challenges.js';
 import { Pet } from './pet.js';
 import { StarCastle, castleHeight, CASTLE } from './castle.js';
 import { WinterLand, winterHeight, WINTER, WINTER_PASS, inWinterArea, inWinterPass, inMineArea } from './winterland.js';
-import { SakuraMountain } from './sakuramountain.js';
+import { SakuraMountain, SAKURA_MOUNTAIN } from './sakuramountain.js';
+import { SakuraShops } from './sakurashops.js';
 import { WorldMap } from './worldmap.js';
 import { PhotoMode } from './photomode.js';
 import { WORLD_SEED, mulberry32, sfx } from './game/shared.js';
@@ -187,8 +188,10 @@ class GalaxySistersGame {
     // Vast open snow region behind the northern mountains (with big mine cave & minecart)
     this.winterLand = new WinterLand(this);
     this.interactions.register(() => this.winterLand.getInteraction());
-    // Towering southern Sakura (Cherry Blossom) Mountain with white-pink suspension bridge
+    // Towering southern Sakura (Cherry Blossom) Mountain with white-pink suspension bridge & 6-shop summit market
     this.sakuraMountain = new SakuraMountain(this);
+    this.sakuraShops = new SakuraShops(this);
+    this.interactions.register(() => this.sakuraShops.getInteraction());
     this.worldMap = new WorldMap(this);
     this.photo = new PhotoMode(this);
 
@@ -254,6 +257,7 @@ class GalaxySistersGame {
     if (inMineArea(x, z)) return true;
     if (inWinterArea(x, z)) return Math.hypot(x - WINTER.x, z - WINTER.z) <= WINTER.r - 2 || inWinterPass(x, z);
     if (inWinterPass(x, z)) return true;
+    if (Math.hypot(x - SAKURA_MOUNTAIN.x, z - SAKURA_MOUNTAIN.z) <= 23) return true;
     return Math.abs(x) <= 96 && Math.abs(z) <= 96;
   }
 
@@ -285,6 +289,7 @@ class GalaxySistersGame {
       return;
     }
     if (inWinterPass(pos.x, pos.z)) return;
+    if (Math.hypot(pos.x - SAKURA_MOUNTAIN.x, pos.z - SAKURA_MOUNTAIN.z) <= 23) return;
     pos.x = Math.max(-96, Math.min(96, pos.x));
     pos.z = Math.max(-96, Math.min(96, pos.z));
   }
@@ -408,6 +413,7 @@ class GalaxySistersGame {
     this.snowBiome.update(delta);
     this.winterLand.update(delta);
     this.sakuraMountain.update(delta);
+    this.sakuraShops.update(delta);
     this.arenaLock.update(delta);
     this.market.update(delta);
     this.houses.update(delta);

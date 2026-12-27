@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { bakeStaticGroup } from './bake.js';
 import { WORLD_SEED, mulberry32 } from './game/shared.js';
 
-export const SAKURA_MOUNTAIN = { x: -4, z: 84, r: 44 };
+export const SAKURA_MOUNTAIN = { x: -4, z: 84, r: 52 };
 
 function signTexture(text) {
   const c = document.createElement('canvas');
@@ -53,12 +53,12 @@ export class SakuraMountain {
   buildWhitePinkSuspensionBridge() {
     const g = this.game;
     const bx = SAKURA_MOUNTAIN.x; // -4
-    const z0 = 53.5; // Starts comfortably south of the southern lake
-    const z1 = 71.5; // Reaches the scenic mid-mountain terrace
+    const z0 = 42.5; // Starts right beside the southern lake
+    const z1 = 64.5; // Reaches the edge of the huge flat summit market plateau!
     const y0 = g.getTerrainHeight(bx, z0);
     const y1 = g.getTerrainHeight(bx, z1);
     const len = z1 - z0;
-    const halfW = 2.4;
+    const halfW = 2.6;
     const arch = 1.6;
 
     const whiteWood = new THREE.MeshLambertMaterial({ color: 0xfff7fb, flatShading: true });
@@ -211,84 +211,60 @@ export class SakuraMountain {
     const lampMat = new THREE.MeshLambertMaterial({ color: 0xffd6eb, emissive: 0xff5c9e, emissiveIntensity: 1.0 });
     lampMat.userData.lantern = true;
 
-    // Gentle winding stepped path from the top of the suspension bridge (z=71.5) all the way to the summit plateau (z=81)
+    // Gentle welcoming stepped walkway from the top of the suspension bridge onto the big flat market plaza
     const pathPts = [
+      new THREE.Vector3(cx, g.getTerrainHeight(cx, 64.5), 64.5),
+      new THREE.Vector3(cx, g.getTerrainHeight(cx, 67.5), 67.5),
       new THREE.Vector3(cx, g.getTerrainHeight(cx, 71.5), 71.5),
-      new THREE.Vector3(cx + 6.5, g.getTerrainHeight(cx + 6.5, 74.5), 74.5),
-      new THREE.Vector3(cx + 9.0, g.getTerrainHeight(cx + 9.0, 80.0), 80.0),
-      new THREE.Vector3(cx + 6.5, g.getTerrainHeight(cx + 6.5, 85.5), 85.5),
-      new THREE.Vector3(cx + 1.5, g.getTerrainHeight(cx + 1.5, 88.0), 88.0),
-      new THREE.Vector3(cx, g.getTerrainHeight(cx, 84.5), 84.5)
+      new THREE.Vector3(cx, g.getTerrainHeight(cx, 75.5), 75.5)
     ];
     const pathCurve = new THREE.CatmullRomCurve3(pathPts);
-    const totalSteps = 56;
+    const totalSteps = 14;
 
     for (let i = 0; i <= totalSteps; i++) {
       const u = i / totalSteps;
       const p = pathCurve.getPointAt(u);
-      const tan = pathCurve.getTangentAt(u).normalize();
-      const yaw = Math.atan2(tan.x, tan.z);
       const py = g.getTerrainHeight(p.x, p.z);
 
-      // Wide, comfortable walkable stepping stone
       const slab = new THREE.Mesh(
-        new THREE.BoxGeometry(3.4, 0.55, 1.35),
+        new THREE.BoxGeometry(4.4, 0.45, 1.35),
         i % 3 === 0 ? stepPink : stepWhite
       );
-      slab.position.set(p.x, py + 0.05, p.z);
-      slab.rotation.y = yaw;
+      slab.position.set(p.x, py + 0.02, p.z);
       slab.receiveShadow = true;
       this.staticGroup.add(slab);
 
-      // Register walkable cylinder pad so walking uphill is effortless
       g.platforms.push({
         type: 'cylinder',
         x: p.x,
         z: p.z,
-        radius: 1.85,
-        topY: py + 0.32
+        radius: 2.3,
+        topY: py + 0.24
       });
-
-      // Cute pink stone lantern beside the path every 9 steps
-      if (i > 0 && i % 9 === 0) {
-        const left = new THREE.Vector3(-tan.z, 0, tan.x);
-        const lx = p.x + left.x * 2.2;
-        const lz = p.z + left.z * 2.2;
-        const ly = g.getTerrainHeight(lx, lz);
-        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.2, 6), postMat);
-        ped.position.set(lx, ly + 0.6, lz);
-        this.staticGroup.add(ped);
-        const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), lampMat);
-        bulb.position.set(lx, ly + 1.38, lz);
-        this.staticGroup.add(bulb);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.25, 6), hotPink);
-        cap.position.set(lx, ly + 1.66, lz);
-        this.staticGroup.add(cap);
-      }
     }
 
-    // Ornate white-and-pink Torii summit gate welcoming you onto the peak!
+    // Ornate white-and-pink Torii gate welcoming you onto the 6-shop summit market plaza!
     const gx = cx;
-    const gz = 88.2;
+    const gz = 67.5;
     const gy = g.getTerrainHeight(gx, gz);
-    [-2.1, 2.1].forEach(ox => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.2, 10), hotPink);
-      col.position.set(gx + ox, gy + 2.6, gz);
+    [-2.8, 2.8].forEach(ox => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 5.8, 10), hotPink);
+      col.position.set(gx + ox, gy + 2.9, gz);
       col.castShadow = true;
       this.staticGroup.add(col);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.55, 10), stepWhite);
-      base.position.set(gx + ox, gy + 0.25, gz);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.6, 10), stepWhite);
+      base.position.set(gx + ox, gy + 0.28, gz);
       this.staticGroup.add(base);
     });
-    const lintel1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.34, 0.44), stepWhite);
-    lintel1.position.set(gx, gy + 4.3, gz);
+    const lintel1 = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.38, 0.48), stepWhite);
+    lintel1.position.set(gx, gy + 4.8, gz);
     this.staticGroup.add(lintel1);
-    const lintel2 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.46, 0.62), hotPink);
-    lintel2.position.set(gx, gy + 5.15, gz);
+    const lintel2 = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.5, 0.66), hotPink);
+    lintel2.position.set(gx, gy + 5.75, gz);
     this.staticGroup.add(lintel2);
 
-    const peakLight = new THREE.PointLight(0xff99c8, 2.2, 34);
-    peakLight.position.set(gx, gy + 4.5, cz);
+    const peakLight = new THREE.PointLight(0xff99c8, 2.4, 46);
+    peakLight.position.set(gx, gy + 6.5, cz);
     g.scene.add(peakLight);
   }
 
@@ -379,30 +355,31 @@ export class SakuraMountain {
     const cx = SAKURA_MOUNTAIN.x;
     const cz = SAKURA_MOUNTAIN.z;
 
-    // 1. Gigantic Sacred Cherry Blossom Tree crowning the summit!
-    const topY = g.getTerrainHeight(cx, cz - 1.5);
-    this.createDetailedSakuraTree(cx, topY, cz - 1.5, 1.6);
+    // 1. Gigantic Sacred Cherry Blossom Tree crowning the southern backdrop behind the 6-shop market plaza!
+    const topY = g.getTerrainHeight(cx, cz + 19.5);
+    this.createDetailedSakuraTree(cx, topY, cz + 19.5, 1.75);
 
-    // 2. Massive Cherry Blossom Trees ringing the slopes and terraces of the mountain
+    // 2. Massive Cherry Blossom Trees ringing the slopes and outer rim of the market plateau (leaving the center open for the 6 shops!)
     const placements = [
-      // Upper slopes around the summit
-      { x: cx - 10, z: cz - 6, s: 1.2 },
-      { x: cx + 11, z: cz - 4, s: 1.15 },
-      { x: cx - 12, z: cz + 6, s: 1.15 },
-      { x: cx + 13, z: cz + 6, s: 1.1 },
-      { x: cx - 4, z: cz + 11, s: 1.05 },
+      // Framing the outer rim of the summit market plateau
+      { x: cx - 22, z: cz - 6, s: 1.25 },
+      { x: cx + 22, z: cz - 6, s: 1.25 },
+      { x: cx - 23, z: cz + 9, s: 1.3 },
+      { x: cx + 23, z: cz + 9, s: 1.3 },
+      { x: cx - 14, z: cz + 19, s: 1.2 },
+      { x: cx + 14, z: cz + 19, s: 1.2 },
       // Mid-mountain slopes (visible from the entire valley!)
-      { x: cx - 20, z: cz - 14, s: 1.3 },
-      { x: cx + 18, z: cz - 14, s: 1.25 },
-      { x: cx - 24, z: cz - 2, s: 1.2 },
-      { x: cx + 24, z: cz - 1, s: 1.25 },
-      { x: cx - 14, z: cz - 19, s: 1.15 },
-      { x: cx + 12, z: cz - 20, s: 1.15 },
+      { x: cx - 28, z: cz - 18, s: 1.3 },
+      { x: cx + 28, z: cz - 18, s: 1.25 },
+      { x: cx - 32, z: cz - 2, s: 1.25 },
+      { x: cx + 32, z: cz - 1, s: 1.25 },
+      { x: cx - 18, z: cz - 24, s: 1.15 },
+      { x: cx + 18, z: cz - 24, s: 1.15 },
       // Framing the suspension bridge approach
-      { x: cx - 10, z: 58, s: 1.05 },
-      { x: cx + 9, z: 59, s: 1.1 },
-      { x: cx - 12, z: 68, s: 1.15 },
-      { x: cx + 11, z: 68, s: 1.1 }
+      { x: cx - 10, z: 48, s: 1.05 },
+      { x: cx + 9, z: 49, s: 1.1 },
+      { x: cx - 12, z: 60, s: 1.15 },
+      { x: cx + 11, z: 60, s: 1.1 }
     ];
 
     placements.forEach(p => {
