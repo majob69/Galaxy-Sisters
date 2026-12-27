@@ -507,6 +507,12 @@ export class StarCastle {
     const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.5, 1.8) });
     eye.userData.noNightGlow = true;
     this.bossEyeMat = eye;
+    this.umbraBaseMats = [robe, robeTrim, skin, hairMat, hairHighlight].map(m => ({
+      m,
+      color: m.color.clone(),
+      emissive: m.emissive.clone(),
+      ei: m.emissiveIntensity
+    }));
 
     // Regal sweeping layered gown + golden sash
     const dress = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4.4, 16, 1, true), robe);
@@ -1184,6 +1190,11 @@ export class StarCastle {
     try { if (g.quests) g.quests.mark('umbra', 0, 'Das Sternenschloss ist befreit'); } catch (e) { /* ignore */ }
     for (let i = 0; i < 5; i++) g.dropLoot(new THREE.Vector3(CASTLE.x, CASTLE.y, CASTLE.z), { dust: 1, heart: 1 });
     if (g.saveGame) g.saveGame.save();
+    if (this._supernovaFinished) {
+      this._supernovaFinished = false;
+      this.showFreed();
+      return;
+    }
     this.startFinisherCutscene();
   }
 
@@ -1259,18 +1270,97 @@ export class StarCastle {
     this._movieProjectiles.push({ mesh: grp, from: fromPos.clone(), to: toPos.clone(), t: 0, dur: 0.36 });
   }
 
-  updateMovieProjectiles(delta) {
-    if (!this._movieProjectiles || !this._movieProjectiles.length) return;
+  // Turn Umbra stony-gray during Sol's Petrification, or restore her regal colors on reset!
+  setUmbraPetrified(on) {
+    if (!this.umbraBaseMats) return;
+    this.umbraBaseMats.forEach(({ m, color, emissive, ei }) => {
+      if (on) {
+        m.color.setHex(0x8a8d96);
+        m.emissive.setHex(0x2a2c32);
+        m.emissiveIntensity = 0.25;
+      } else {
+        m.color.copy(color);
+        m.emissive.copy(emissive);
+        m.emissiveIntensity = ei;
+      }
+    });
+    if (this.wings) {
+      this.wings.forEach(w => { w.material.color.setHex(on ? 0x7a7d86 : 0x1a0b33); });
+    }
+    if (this.bossEyeMat && on) {
+      this.bossEyeMat.color.setRGB(0.65, 0.67, 0.72);
+    }
+  }
+
+  // Launch glowing spinning Planet Rings from Planeta toward Umbra!
+  spawnMovieRing(fromPos, toPos) {
     const g = this.game;
-    for (let i = this._movieProjectiles.length - 1; i >= 0; i--) {
-      const p = this._movieProjectiles[i];
-      p.t += delta;
-      const u = Math.min(1, p.t / p.dur);
-      p.mesh.position.lerpVectors(p.from, p.to, u);
-      if (u >= 1) {
-        g.fx.burst(p.to, [new THREE.Color(2.8, 2.2, 0.8), new THREE.Color(2.8, 2.8, 2.8)], 14, { speed: 5, up: 2, size: 0.35, gravity: 2 });
-        g.scene.remove(p.mesh);
-        this._movieProjectiles.splice(i, 1);
+    const grp = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.12, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xd896ff })
+    );
+    ring.rotation.x = Math.PI / 2;
+    grp.add(ring);
+    const inner = new THREE.Mesh(
+      new THREE.TorusGeometry(0.62, 0.07, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffd166 })
+    );
+    inner.rotation.x = Math.PI / 2;
+    grp.add(inner);
+    grp.position.copy(fromPos);
+    g.scene.add(grp);
+    if (!this._movieProjectiles) this._movieProjectiles = [];
+    this._movieProjectiles.push({ mesh: grp, from: fromPos.clone(), to: toPos.clone(), t: 0, dur: 0.48, spin: true });
+  }
+
+  // Launch an expanding ring of 3D stones around Umbra for Sol's Petrification!
+  spawnMovieStoneRing(center) {
+    const g = this.game;
+    const grp = new THREE.Group();
+    const sMat = new THREE.MeshLambertMaterial({ color: 0x8e919a, flatShading: true });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42 + (i % 3) * 0.14, 0), sMat);
+      rock.position.set(Math.cos(a) * 1.6, 0.5 + (i % 2) * 0.35, Math.sin(a) * 1.6);
+      grp.add(rock);
+    }
+    grp.position.set(center.x, CASTLE.y + 0.2, center.z);
+    g.scene.add(grp);
+    if (!this._movieStoneRings) this._movieStoneRings = [];
+    this._movieStoneRings.push({ mesh: grp, t: 0, dur: 1.4 });
+  }
+
+  updateMovieProjectiles(delta) {
+    const g = this.game;
+    if (this._movieProjectiles && this._movieProjectiles.length) {
+      for (let i = this._movieProjectiles.length - 1; i >= 0; i--) {
+        const p = this._movieProjectiles[i];
+        p.t += delta;
+        const u = Math.min(1, p.t / p.dur);
+        p.mesh.position.lerpVectors(p.from, p.to, u);
+        if (p.spin) {
+          p.mesh.rotation.y += delta * 12;
+          p.mesh.rotation.z += delta * 6;
+        }
+        if (u >= 1) {
+          g.fx.burst(p.to, [new THREE.Color(2.8, 2.2, 0.8), new THREE.Color(2.2, 1.0, 2.8)], 18, { speed: 5.5, up: 2, size: 0.38, gravity: 2 });
+          g.scene.remove(p.mesh);
+          this._movieProjectiles.splice(i, 1);
+        }
+      }
+    }
+    if (this._movieStoneRings && this._movieStoneRings.length) {
+      for (let i = this._movieStoneRings.length - 1; i >= 0; i--) {
+        const sr = this._movieStoneRings[i];
+        sr.t += delta;
+        const u = Math.min(1, sr.t / sr.dur);
+        sr.mesh.scale.setScalar(0.5 + u * 2.8);
+        sr.mesh.rotation.y += delta * 2.4;
+        if (u >= 1) {
+          g.scene.remove(sr.mesh);
+          this._movieStoneRings.splice(i, 1);
+        }
       }
     }
   }
@@ -1310,6 +1400,10 @@ export class StarCastle {
     this._p2StepCount = 0;
     this._duelStage = -1;
     this._arrowCooldown = 0;
+    this._movieFlags = {};
+    this._supernovaFinished = false;
+    this.setUmbraPetrified(false);
+    if (g.shieldMesh && g.shieldMesh.material) g.shieldMesh.material.opacity = 0;
 
     if (this.bossEyeMat) this.bossEyeMat.color.setRGB(2.6, 0.5, 1.8);
     if (this.boss) {
@@ -1640,24 +1734,51 @@ export class StarCastle {
       return;
     }
     if (d.st === 'awaken') {
-      // ENTIRE Final Boss Battle against Umbra plays out as one seamless, epic animated movie sequence!
-      //  0.0..4.2s: Umbra introduces herself & summons her Star-Eater Staff
-      //  4.2..7.6s: Sister gathers swirling galaxy power & enters battle stance
-      //  7.6..13.5s: Animated magical duel — sister ignites all 4 seals & shatters Umbra's shield!
-      //  13.5s -> triggers phase2 (50% HP collapse, ground-quake rise & blazing RED eyes!)
+      // FULL 6-ACT CHOREOGRAPHED SISTER TAG-TEAM BOSS BATTLE AGAINST UMBRA (26.5s):
+      //  0.0..3.4s: Arena entry -> immediate white-flash swap to ⭐ Stella + Umbra summons her Staff
+      //  3.4..7.2s: ⭐ Stella leaps, 360° spin & fires Star Bow arrows -> Umbra falls to the ground!
+      //  7.2..10.4s: White flash -> 🌙 Luna heals herself while Umbra is down
+      // 10.4..13.8s: White flash -> 🪐 Planeta fires Planet Rings at Umbra
+      // 13.8..18.4s: Umbra rises with blazing RED eyes & attacks -> White flash -> 🌙 Luna blocks with epic Moon Shield!
+      // 18.4..22.0s: White flash -> ☀️ Sol petrifies Umbra (3D stone ring + Umbra turns stone-gray!)
+      // 22.0..26.5s: ☀️ Sol leaps & finishes petrified Umbra with a colossal golden Supernova explosion!
       d.awake = true;
-      if (d.timer < 7.6) {
-        this.pos.y = floorY + 4.5 + Math.min(1, d.timer / 3.5) * 1.8;
-      } else if (d.timer < 17.6) {
-        const du = (d.timer - 7.6) / 10.0;
-        this.pos.x = CASTLE.x + Math.sin(du * Math.PI * 2) * 5.2;
-        this.pos.z = CASTLE.z - 5 + Math.cos(du * Math.PI * 2) * 3.2;
-        this.pos.y = floorY + 5.8 + Math.sin(d.timer * 3) * 0.5;
-        d.hp = Math.round(d.maxHp * (1 - du * 0.5));
+      const t = d.timer;
+      if (t < 3.4) {
+        this.pos.set(CASTLE.x, floorY + 4.5 + Math.min(1, t / 2.6) * 1.4, CASTLE.z - 6);
+        d.hp = d.maxHp;
+      } else if (t < 7.2) {
+        // Stella's 360° arrow volley knocks Umbra down to the floor!
+        const u = (t - 3.4) / 3.8;
+        const drop = u > 0.55 ? (u - 0.55) / 0.45 : 0;
+        this.pos.set(CASTLE.x, floorY + 5.9 * (1 - drop) + 0.55 * drop, CASTLE.z - 6);
+        d.hp = Math.round(d.maxHp * (1 - u * 0.28));
+      } else if (t < 10.4) {
+        // Umbra lies fallen on the ground while Luna heals
+        this.pos.set(CASTLE.x, floorY + 0.55, CASTLE.z - 6);
+      } else if (t < 13.8) {
+        // Planeta blasts fallen/staggered Umbra with Planet Rings
+        const u = (t - 10.4) / 3.4;
+        this.pos.set(CASTLE.x + Math.sin(u * 18) * 0.25, floorY + 0.75 + u * 0.8, CASTLE.z - 6);
+        d.hp = Math.round(d.maxHp * (0.72 - u * 0.22));
+      } else if (t < 18.4) {
+        // Umbra rises menacingly with ground quakes & RED eyes, then strikes at Luna's Moon Shield!
+        const u = Math.min(1, (t - 13.8) / 2.2);
+        const ease = u * u * (3 - 2 * u);
+        this.pos.set(CASTLE.x, floorY + 1.55 + ease * 4.2, CASTLE.z - 6);
+      } else if (t < 22.0) {
+        // Sol petrifies Umbra — frozen gray in mid-air/low stance
+        const u = Math.min(1, (t - 18.4) / 1.4);
+        this.pos.set(CASTLE.x, floorY + 5.75 - u * 3.2, CASTLE.z - 5);
+        d.hp = Math.round(d.maxHp * (0.5 - u * 0.15));
+      } else if (t < 26.2) {
+        // Sol's Supernova finishes petrified Umbra!
+        const u = (t - 22.0) / 4.2;
+        this.pos.set(CASTLE.x, floorY + 2.55, CASTLE.z - 5);
+        d.hp = Math.max(1, Math.round(d.maxHp * 0.35 * (1 - u)));
       } else {
-        d.hp = Math.round(d.maxHp * 0.5);
-        d.phase2Done = true;
-        this.setState('phase2');
+        this._supernovaFinished = true;
+        this.die();
       }
       return;
     }
@@ -1867,7 +1988,7 @@ export class StarCastle {
     }
     // presentation (do NOT overwrite Umbra's visibility/position/rotation while the 26s Finisher Cutscene owns her!)
     if (!this.finisherCutscene) {
-      this.boss.visible = d.alive;
+      this.boss.visible = d.alive && !(this._movieFlags && this._movieFlags.supernovaBoom);
       this.boss.position.copy(this.pos);
     }
     this.hitPoint.copy(this.pos).y += 2.6;
@@ -1894,186 +2015,267 @@ export class StarCastle {
       });
     }
 
-    // Epic 2-Part Boss Intro Cutscene against Umbra (d.st === 'awaken'):
-    //  Part 1 (0.0..4.2s): Camera focuses directly on Umbra as she introduces herself & summons her glowing Staff!
-    //  Part 2 (4.2..7.6s): Camera focuses on your sister gathering swirling power particles and entering a fierce battle stance!
+    // Full 6-Act Choreographed Movie Boss Battle against Umbra (d.st === 'awaken')!
     if (d.alive && d.st === 'awaken' && !this.cutscene) {
       const awT = d.timer;
       const pp = g.playerGroup.position;
+      const rig = g.playerRig;
+      if (!this._movieFlags) this._movieFlags = {};
+      const fl = this._movieFlags;
+      this._arrowCooldown = Math.max(0, (this._arrowCooldown || 0) - delta);
       this.boss.rotation.y = Math.atan2(pp.x - this.pos.x, pp.z - this.pos.z);
-      if (awT < 4.2) {
+
+      if (awT < 3.4) {
+        // ACT 0 (0.0..3.4s): Immediate white-flash swap to ⭐ STELLA on entering arena + Umbra summons her Staff!
         this.cutsceneWalking = false;
-        if (!this._uIntro1) {
-          this._uIntro1 = true;
-          g.showToast('🌑 UMBRA: „Willkommen im Sternenschloss … spürt die Macht der Nacht!“', 4000);
-          sfx.magicSkill(3);
+        if (!fl.act0) {
+          fl.act0 = true;
+          this.setUmbraPetrified(false);
+          if (this.bossEyeMat) this.bossEyeMat.color.setRGB(2.6, 0.5, 1.8);
+          this.triggerSisterSwap(1, '⭐ STELLA tritt vor – Umbra erwacht im Sternenschloss!');
         }
-        // Staff materializes dramatically in Umbra's right hand at t = 1.6s!
         if (this.staff) {
-          const sShow = awT >= 1.5;
+          const sShow = awT >= 1.1;
           this.staff.visible = sShow;
           if (sShow) {
-            const su = Math.min(1, (awT - 1.5) / 0.7);
+            const su = Math.min(1, (awT - 1.1) / 0.7);
             this.staff.scale.setScalar(0.1 + su * 0.9);
-            if (!this._uStaffFx) {
-              this._uStaffFx = true;
+            if (!fl.staffFx) {
+              fl.staffFx = true;
               g.fx.flash(this.pos.clone().add(new THREE.Vector3(1.5, 4.2, 0)), new THREE.Color(2.8, 2.0, 0.9), 10, 0.8);
-              g.fx.burst(this.pos.clone().add(new THREE.Vector3(1.5, 4.2, 0)), [new THREE.Color(2.8, 2.1, 0.8), new THREE.Color(2.4, 0.8, 2.8)], 65, { speed: 6, up: 2, size: 0.4, gravity: 1 });
+              g.fx.burst(this.pos.clone().add(new THREE.Vector3(1.5, 4.2, 0)), [new THREE.Color(2.8, 2.1, 0.8), new THREE.Color(2.4, 0.8, 2.8)], 60, { speed: 6, up: 2, size: 0.4, gravity: 1 });
               sfx.collect();
             }
           }
         }
         if (this.bossArms) {
-          const raise = Math.min(1, awT / 2.2);
+          const raise = Math.min(1, awT / 2.0);
           this.bossArms[1].rotation.set(-1.45 * raise, 0, -0.35 * raise);
           this.bossArms[0].rotation.set(-0.4 * raise, 0, 0.45 * raise);
         }
-        // Camera aimed right at majestic Umbra!
-        const uCam = this.pos.clone().add(new THREE.Vector3(2.8, 4.8, 12.2));
+        this.boss.rotation.x = 0;
+        const uCam = this.pos.clone().add(new THREE.Vector3(2.8, 4.6, 12.2));
         g.camera.position.lerp(uCam, Math.min(1, delta * 3.0));
-        g.controls.target.lerp(this.pos.clone().add(new THREE.Vector3(0, 4.4, 0)), Math.min(1, delta * 4.0));
+        g.controls.target.lerp(this.pos.clone().add(new THREE.Vector3(0, 4.2, 0)), Math.min(1, delta * 4.0));
         g.controls.update();
-      } else if (awT < 7.6) {
-        // Part 2 (4.2..7.6s): Camera focuses on your sister gathering swirling magic power & striking a battle pose!
+      } else if (awT < 7.2) {
+        // ACT 1 (3.4..7.2s): ⭐ STELLA jumps high, does a crisp 360° spin & fires Star Bow arrows -> Umbra falls to the ground!
         if (this.staff) { this.staff.visible = true; this.staff.scale.setScalar(1); }
-        if (!this._uIntro2) {
-          this._uIntro2 = true;
-          g.showToast('✨ Deine Schwester sammelt ihre Galaxie-Kraft und macht sich bereit!', 3400);
-          sfx.magicSkill(g.activeSisterIdx || 0);
+        const u = (awT - 3.4) / 3.8;
+        if (!fl.act1) {
+          fl.act1 = true;
+          g.showToast('⭐ STELLA springt hoch – 360°-Drehung & Sternenbogen!', 3400);
+          sfx.magicSkill(1);
         }
-        const su = Math.min(1, (awT - 4.2) / 3.4);
-        const toUmbra = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
-        g.playerGroup.rotation.y = toUmbra;
-        // Fierce ready-for-battle stance!
-        const rig = g.playerRig;
+        this.cutsceneWalking = false;
+        const jumpY = CASTLE.y + Math.sin(u * Math.PI) * 5.2 + 0.05;
+        const goalPos = new THREE.Vector3(CASTLE.x + Math.sin(u * Math.PI) * 3.8, jumpY, CASTLE.z + 9.2 - u * 2.5);
+        pp.lerp(goalPos, Math.min(1, delta * 7.5));
+        const baseFace = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
+        g.playerGroup.rotation.y = baseFace + u * Math.PI * 2; // full 360° mid-air spin!
         if (rig && rig.arms) {
-          rig.arms[0].rotation.set(-1.15, 0.35, 0.45);
-          rig.arms[1].rotation.set(-1.35, -0.35, -0.45);
+          rig.arms[0].rotation.set(-1.4, 0.35, 0.3);
+          rig.arms[1].rotation.set(-1.5, -0.2, -0.2);
         }
-        if (rig && rig.torso) rig.torso.rotation.x = 0.16;
-
-        // Swirling sister-colored power particles orbiting around her!
-        const sCols = [
-          new THREE.Color(0.9, 1.6, 2.8), // Luna
-          new THREE.Color(2.8, 2.2, 0.7), // Stella
-          new THREE.Color(2.8, 1.3, 0.4), // Sol
-          new THREE.Color(2.2, 0.9, 2.8)  // Planeta
-        ];
-        const col = sCols[g.activeSisterIdx || 0];
-        if (Math.random() < delta * 32) {
-          const ang = awT * 7 + Math.random() * 2;
-          const rad = 1.6 - su * 0.6;
-          g.fx.emit(
-            new THREE.Vector3(pp.x + Math.cos(ang) * rad, pp.y + 0.3 + Math.random() * 1.6, pp.z + Math.sin(ang) * rad),
-            new THREE.Vector3(-Math.sin(ang) * 1.5, 1.4, Math.cos(ang) * 1.5),
-            col,
-            { size: 0.36, life: 0.6 }
-          );
+        if (u > 0.18 && u < 0.78 && this._arrowCooldown <= 0) {
+          this._arrowCooldown = 0.2;
+          const spread = new THREE.Vector3((Math.random() - 0.5) * 1.4, 2.0 + Math.random() * 1.4, (Math.random() - 0.5) * 1.2);
+          this.spawnMovieArrow(pp.clone().add(new THREE.Vector3(0, 1.3, 0)), this.pos.clone().add(spread), 0xffe066);
+          sfx.arrowShoot();
         }
-        if (su > 0.75 && !this._uChargeBurst) {
-          this._uChargeBurst = true;
-          g.fx.ringWave(pp.clone(), col, 5.5, 0.7);
-          sfx.victory();
-        }
-        const sisCam = pp.clone().add(new THREE.Vector3(-2.6, 2.1, -3.6));
-        g.camera.position.lerp(sisCam, Math.min(1, delta * 3.0));
-        g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 1.35, 0)), Math.min(1, delta * 4.0));
-        g.controls.update();
-      } else {
-        // Part 3 (7.6..17.6s): 4-Sister Tag-Team Movie Duel with radiant WHITE-FLASH transformations!
-        //   Stage 0 (0.00..0.30): ⭐ STELLA leaps high, executes a full 360° mid-air spin & fires star arrows at Umbra!
-        //   Stage 1 (0.30..0.55): 🌙 LUNA flashes in white -> casts crescent moon wave & ignites seal 2!
-        //   Stage 2 (0.55..0.78): ☀️ SOL flashes in white -> leaps & slams golden Supernova shockwave & ignites seal 3!
-        //   Stage 3 (0.78..1.00): 🪐 PLANETA flashes in white -> launches galaxy rings, ignites seal 4 & shatters Umbra's shield!
-        const du = Math.min(1, (awT - 7.6) / 10.0);
-        const stage = du < 0.3 ? 0 : du < 0.55 ? 1 : du < 0.78 ? 2 : 3;
-        if (this._duelStage !== stage) {
-          this._duelStage = stage;
-          const swapOrder = [1, 0, 2, 3]; // Stella -> Luna -> Sol -> Planeta
-          const swapMsgs = [
-            '⭐ STELLA springt hoch – 360°-Drehung & Sternenpfeil-Salve!',
-            '🌙 LUNA erscheint im weißen Licht – Mondwelle!',
-            '☀️ SOL erscheint im weißen Licht – Supernova-Schlag!',
-            '🪐 PLANETA erscheint im weißen Licht – Galaxie-Ringe zerbrechen den Schild!'
-          ];
-          this.triggerSisterSwap(swapOrder[stage], swapMsgs[stage]);
-          // Ignite corresponding seal dramatically!
-          const s = this.seals[stage];
-          if (s) {
-            d.seals[stage] = SEAL_TIME;
-            g.fx.burst(new THREE.Vector3(s.x, CASTLE.y + 2.2, s.z), [s.color], 36, { speed: 4.5, up: 3.5, size: 0.42, gravity: 1 });
-          }
-        }
-        // Keep all unlocked seals glowing
-        for (let si = 0; si <= stage; si++) d.seals[si] = SEAL_TIME;
-
-        const rig = g.playerRig;
-        this._arrowCooldown = Math.max(0, (this._arrowCooldown || 0) - delta);
-
-        if (stage === 0) {
-          // ⭐ STELLA: Epic high jump + 360° mid-air spin + volley of golden star arrows at Umbra!
-          const su = du / 0.3;
-          this.cutsceneWalking = false;
-          const jumpY = CASTLE.y + Math.sin(su * Math.PI) * 5.2 + 0.05;
-          const goalPos = new THREE.Vector3(CASTLE.x + Math.sin(su * Math.PI) * 4.5, jumpY, CASTLE.z + 9.5 - su * 3.0);
-          pp.lerp(goalPos, Math.min(1, delta * 7.5));
-          const baseFace = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
-          g.playerGroup.rotation.y = baseFace + su * Math.PI * 2; // crisp full 360° spin!
-          if (rig && rig.arms) {
-            rig.arms[0].rotation.set(-1.35, 0.35, 0.3);
-            rig.arms[1].rotation.set(-1.45, -0.2, -0.2);
-          }
-          if (su > 0.22 && su < 0.85 && this._arrowCooldown <= 0) {
-            this._arrowCooldown = 0.22;
-            const spread = new THREE.Vector3((Math.random() - 0.5) * 1.6, 2.2 + Math.random() * 1.4, (Math.random() - 0.5) * 1.4);
-            this.spawnMovieArrow(pp.clone().add(new THREE.Vector3(0, 1.3, 0)), this.pos.clone().add(spread), 0xffe066);
-            sfx.arrowShoot();
-          }
-        } else if (stage === 1) {
-          // 🌙 LUNA: Graceful sweeping arc + silver-blue lunar burst!
-          const lu = (du - 0.3) / 0.25;
-          this.cutsceneWalking = true;
-          const ang = -0.7 + lu * 1.6;
-          const goalPos = new THREE.Vector3(CASTLE.x + Math.sin(ang) * 9.0, CASTLE.y + Math.sin(lu * Math.PI) * 2.2 + 0.05, CASTLE.z + Math.cos(ang) * 9.0);
-          pp.lerp(goalPos, Math.min(1, delta * 6.5));
-          g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
-          if (this._arrowCooldown <= 0) {
-            this._arrowCooldown = 0.32;
-            this.spawnMovieArrow(pp.clone().add(new THREE.Vector3(0, 1.3, 0)), this.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), 0x90e0ef);
-            sfx.magicSkill(0);
-          }
-        } else if (stage === 2) {
-          // ☀️ SOL: Fiery leap & golden Supernova slam!
-          const su = (du - 0.55) / 0.23;
-          this.cutsceneWalking = false;
-          const goalPos = new THREE.Vector3(CASTLE.x - 5.5 + su * 4.5, CASTLE.y + Math.sin(su * Math.PI) * 4.2 + 0.05, CASTLE.z + 6.5);
-          pp.lerp(goalPos, Math.min(1, delta * 6.5));
-          g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
-          if (this._arrowCooldown <= 0) {
-            this._arrowCooldown = 0.38;
-            g.fx.ringWave(pp.clone(), new THREE.Color(2.8, 1.5, 0.3), 7.5, 0.65);
-            this.spawnMovieArrow(pp.clone().add(new THREE.Vector3(0, 1.4, 0)), this.pos.clone().add(new THREE.Vector3(0, 2.4, 0)), 0xff9a1f);
+        // Umbra gets hit & falls to the ground!
+        if (u > 0.55) {
+          const fu = (u - 0.55) / 0.45;
+          this.boss.rotation.x = fu * 0.72;
+          if (!fl.umbraFall) {
+            fl.umbraFall = true;
+            g.camShakeTimer = 0.35;
+            g.fx.ringWave(new THREE.Vector3(this.pos.x, CASTLE.y + 0.1, this.pos.z), new THREE.Color(2.6, 2.0, 0.8), 11, 0.7);
             sfx.hit();
           }
-        } else {
-          // 🪐 PLANETA: Orbiting violet galaxy burst that shatters Umbra's shadow shield!
-          const pu = (du - 0.78) / 0.22;
-          this.cutsceneWalking = true;
-          const ang = 0.9 + pu * 1.5;
-          const goalPos = new THREE.Vector3(CASTLE.x + Math.sin(ang) * 8.5, CASTLE.y + Math.sin(pu * Math.PI) * 2.0 + 0.05, CASTLE.z + Math.cos(ang) * 8.5);
-          pp.lerp(goalPos, Math.min(1, delta * 6.5));
-          g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
-          if (this._arrowCooldown <= 0) {
-            this._arrowCooldown = 0.28;
-            this.spawnMovieArrow(pp.clone().add(new THREE.Vector3(0, 1.4, 0)), this.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), 0xd896ff);
-            sfx.magicSkill(3);
-          }
-          this.shield.material.opacity = Math.max(0, 0.7 * (1 - pu * 1.25));
         }
-
-        const duelCam = new THREE.Vector3(CASTLE.x + Math.cos(du * 2.4) * 16.5, CASTLE.y + 7.8, CASTLE.z + Math.sin(du * 2.4) * 16.5 + 5);
-        g.camera.position.lerp(duelCam, Math.min(1, delta * 2.8));
-        g.controls.target.lerp(new THREE.Vector3(CASTLE.x, CASTLE.y + 3.8, CASTLE.z - 1.5), Math.min(1, delta * 3.5));
+        const cam1 = new THREE.Vector3(CASTLE.x - 9.5, CASTLE.y + 6.2, CASTLE.z + 11.5);
+        g.camera.position.lerp(cam1, Math.min(1, delta * 3.0));
+        g.controls.target.lerp(pp.clone().lerp(this.pos, 0.45).add(new THREE.Vector3(0, 1.8, 0)), Math.min(1, delta * 3.8));
+        g.controls.update();
+      } else if (awT < 10.4) {
+        // ACT 2 (7.2..10.4s): Umbra is down on the ground -> White flash swap to 🌙 LUNA, who heals herself!
+        const u = (awT - 7.2) / 3.2;
+        this.boss.rotation.x = 0.72;
+        this.cutsceneWalking = false;
+        if (!fl.act2) {
+          fl.act2 = true;
+          this.triggerSisterSwap(0, '🌙 LUNA erscheint im weißen Licht und setzt Heilung ein!');
+          if (g.playerHP < g.maxPlayerHP) { g.playerHP = g.maxPlayerHP; if (g.updateHPBar) g.updateHPBar(); }
+        }
+        pp.lerp(new THREE.Vector3(CASTLE.x, CASTLE.y + Math.sin(u * Math.PI) * 1.2 + 0.05, CASTLE.z + 7.2), Math.min(1, delta * 5.0));
+        g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z) + u * Math.PI * 2;
+        if (rig && rig.arms) {
+          rig.arms[0].rotation.set(-1.1, 0.3, 0.5);
+          rig.arms[1].rotation.set(-1.5, -0.2, -0.4);
+        }
+        if (Math.random() < delta * 28) {
+          const ang = awT * 6 + Math.random() * 2;
+          g.fx.emit(new THREE.Vector3(pp.x + Math.cos(ang) * 1.4, pp.y + 0.3 + Math.random() * 1.5, pp.z + Math.sin(ang) * 1.4), new THREE.Vector3(0, 1.8, 0), new THREE.Color(0.5, 2.8, 1.4), { size: 0.38, life: 0.65 });
+        }
+        if (u > 0.45 && !fl.healRing) {
+          fl.healRing = true;
+          g.fx.ringWave(pp.clone(), new THREE.Color(0.5, 2.8, 1.4), 6.5, 0.8);
+          sfx.collect();
+        }
+        const cam2 = pp.clone().add(new THREE.Vector3(3.4, 2.4, 4.6));
+        g.camera.position.lerp(cam2, Math.min(1, delta * 3.2));
+        g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 1.4, 0)), Math.min(1, delta * 4.0));
+        g.controls.update();
+      } else if (awT < 13.8) {
+        // ACT 3 (10.4..13.8s): White flash swap to 🪐 PLANETA -> launches spinning Planet Rings at Umbra!
+        const u = (awT - 10.4) / 3.4;
+        this.boss.rotation.x = 0.72 * (1 - u * 0.4);
+        this.cutsceneWalking = true;
+        if (!fl.act3) {
+          fl.act3 = true;
+          this.triggerSisterSwap(3, '🪐 PLANETA erscheint im weißen Licht – Planetenringe!');
+        }
+        const ang = -0.5 + u * 1.2;
+        const goalPos = new THREE.Vector3(CASTLE.x + Math.sin(ang) * 8.0, CASTLE.y + 0.05, CASTLE.z + Math.cos(ang) * 8.0);
+        pp.lerp(goalPos, Math.min(1, delta * 6.0));
+        g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
+        if (rig && rig.arms) {
+          rig.arms[0].rotation.set(-1.2, 0.4, 0.45);
+          rig.arms[1].rotation.set(-1.2, -0.4, -0.45);
+        }
+        if (this._arrowCooldown <= 0) {
+          this._arrowCooldown = 0.34;
+          this.spawnMovieRing(pp.clone().add(new THREE.Vector3(0, 1.35, 0)), this.pos.clone().add(new THREE.Vector3(0, 2.0, 0)));
+          sfx.magicSkill(3);
+        }
+        const cam3 = new THREE.Vector3(CASTLE.x + 10.5, CASTLE.y + 5.8, CASTLE.z + 10.5);
+        g.camera.position.lerp(cam3, Math.min(1, delta * 3.0));
+        g.controls.target.lerp(this.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), Math.min(1, delta * 3.8));
+        g.controls.update();
+      } else if (awT < 18.4) {
+        // ACT 4 (13.8..18.4s): Umbra rises with RED eyes & attacks -> White flash swap to 🌙 LUNA -> epic Moon Shield blocks the attack!
+        const u = (awT - 13.8) / 4.6;
+        this.cutsceneWalking = false;
+        if (u < 0.48) {
+          // Umbra rises with ground quakes & blazing RED eyes!
+          const ru = u / 0.48;
+          this.boss.rotation.x = 0.43 * (1 - ru);
+          if (this.bossEyeMat) this.bossEyeMat.color.setRGB(2.6 + ru * 1.6, 0.5 * (1 - ru) + 0.06, 1.8 * (1 - ru) + 0.06);
+          if (!fl.umbraRise) {
+            fl.umbraRise = true;
+            g.camShakeTimer = 0.45;
+            g.fx.flash(this.pos.clone().add(new THREE.Vector3(0, 4.5, 0)), new THREE.Color(3.2, 0.25, 0.2), 12, 0.8);
+            g.showToast('🔥 UMBRA steht wütend auf und greift an!', 3200);
+            sfx.bossSpin();
+          }
+          const camRise = this.pos.clone().add(new THREE.Vector3(2.4, 4.2, 10.5));
+          g.camera.position.lerp(camRise, Math.min(1, delta * 3.0));
+          g.controls.target.lerp(this.pos.clone().add(new THREE.Vector3(0, 4.2, 0)), Math.min(1, delta * 4.0));
+          g.controls.update();
+        } else {
+          // Umbra launches a dark-red shadow attack -> White flash swap to 🌙 LUNA -> EPIC MOON SHIELD!
+          const su = (u - 0.48) / 0.52;
+          this.boss.rotation.x = 0;
+          if (!fl.lunaShield) {
+            fl.lunaShield = true;
+            this.triggerSisterSwap(0, '🌙 LUNA blockt Umbras Angriff mit dem Mondschild!');
+            g.fx.ringWave(pp.clone().add(new THREE.Vector3(0, 1.2, 0)), new THREE.Color(0.8, 1.8, 3.0), 6.5, 0.9);
+            sfx.magicSkill(0);
+          }
+          pp.lerp(new THREE.Vector3(CASTLE.x, CASTLE.y + 0.05, CASTLE.z + 7.5), Math.min(1, delta * 6.0));
+          g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
+          // Dramatic arm-spread Moon Shield pose!
+          if (rig && rig.arms) {
+            const open = Math.min(1, su * 2.2);
+            rig.arms[0].rotation.set(-1.35, -0.35 + open * 0.9, 0.25 + open * 0.65);
+            rig.arms[1].rotation.set(-1.35, 0.35 - open * 0.9, -0.25 - open * 0.65);
+          }
+          if (g.shieldMesh && g.shieldMesh.material) {
+            g.shieldMesh.material.opacity = 0.88;
+            g.shieldMesh.scale.setScalar(1.25 + Math.sin(awT * 12) * 0.06);
+          }
+          // Umbra's crimson shadow bolts deflect off Luna's Moon Shield!
+          if (this._arrowCooldown <= 0) {
+            this._arrowCooldown = 0.24;
+            this.spawnMovieArrow(this.pos.clone().add(new THREE.Vector3(0, 3.4, 0)), pp.clone().add(new THREE.Vector3(0, 1.5, -1.2)), 0xff2a55);
+            g.camShakeTimer = 0.14;
+            sfx.hit();
+          }
+          const camShield = pp.clone().add(new THREE.Vector3(-4.2, 2.3, 4.8));
+          g.camera.position.lerp(camShield, Math.min(1, delta * 3.5));
+          g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 1.5, -1.5)), Math.min(1, delta * 4.0));
+          g.controls.update();
+        }
+      } else if (awT < 22.0) {
+        // ACT 5 (18.4..22.0s): White flash swap to ☀️ SOL -> PETRIFICATION (3D stone ring turns Umbra stone-GRAY!)
+        if (g.shieldMesh && g.shieldMesh.material) { g.shieldMesh.material.opacity = 0; g.shieldMesh.scale.setScalar(1); }
+        const u = (awT - 18.4) / 3.6;
+        this.cutsceneWalking = false;
+        if (!fl.act5) {
+          fl.act5 = true;
+          this.triggerSisterSwap(2, '☀️ SOL erscheint im weißen Licht – VERSTEINERUNG!');
+        }
+        pp.lerp(new THREE.Vector3(CASTLE.x, CASTLE.y + 0.05, CASTLE.z + 6.5), Math.min(1, delta * 5.0));
+        g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
+        // Fold hands together, then thrust outward with force!
+        if (rig && rig.arms) {
+          if (u < 0.35) {
+            rig.arms[0].rotation.set(-1.35, -0.55, 0.1);
+            rig.arms[1].rotation.set(-1.35, 0.55, -0.1);
+          } else {
+            const pu = Math.min(1, (u - 0.35) / 0.3);
+            rig.arms[0].rotation.set(-1.35, -0.55 + pu * 1.45, 0.1 + pu * 0.9);
+            rig.arms[1].rotation.set(-1.35, 0.55 - pu * 1.45, -0.1 - pu * 0.9);
+          }
+        }
+        if (u >= 0.38 && !fl.petrified) {
+          fl.petrified = true;
+          this.setUmbraPetrified(true);
+          this.shield.material.opacity = 0;
+          this.spawnMovieStoneRing(this.pos);
+          g.fx.ringWave(new THREE.Vector3(this.pos.x, CASTLE.y + 0.2, this.pos.z), new THREE.Color(1.4, 1.4, 1.5), 14, 0.9);
+          g.fx.burst(this.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), [new THREE.Color(1.3, 1.35, 1.4), new THREE.Color(2.4, 1.8, 0.6)], 70, { speed: 6, up: 3, size: 0.42, gravity: 3 });
+          g.camShakeTimer = 0.35;
+          sfx.magicSkill(2);
+          g.showToast('🪨 Umbra ist komplett versteinert!', 2800);
+        }
+        const cam5 = new THREE.Vector3(CASTLE.x + 8.5, CASTLE.y + 4.8, CASTLE.z + 8.5);
+        g.camera.position.lerp(cam5, Math.min(1, delta * 3.0));
+        g.controls.target.lerp(this.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), Math.min(1, delta * 3.8));
+        g.controls.update();
+      } else {
+        // ACT 6 (22.0..26.2s): ☀️ SOL leaps sky-high & slams down with a COLOSSAL SUPERNOVA to finish Umbra!
+        const u = Math.min(1, (awT - 22.0) / 4.2);
+        this.cutsceneWalking = false;
+        if (!fl.act6) {
+          fl.act6 = true;
+          g.showToast('☀️ SUPERNOVA! Sol beendet den Kampf!', 4200);
+          sfx.magicSkill(2);
+        }
+        const leap = Math.min(1, u / 0.52);
+        const goalPos = new THREE.Vector3(CASTLE.x, CASTLE.y + Math.sin(leap * Math.PI) * 6.5 + 0.05, CASTLE.z + 6.5 - leap * 6.5);
+        pp.lerp(goalPos, Math.min(1, delta * 9.0));
+        g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
+        if (rig && rig.arms) {
+          rig.arms[0].rotation.set(-2.4, 0.3, 0.6);
+          rig.arms[1].rotation.set(-2.4, -0.3, -0.6);
+        }
+        if (u >= 0.52 && !fl.supernovaBoom) {
+          fl.supernovaBoom = true;
+          g.camShakeTimer = 0.85;
+          g.fx.flash(this.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), new THREE.Color(3.4, 2.4, 0.8), 26, 1.8);
+          g.fx.ringWave(new THREE.Vector3(CASTLE.x, CASTLE.y + 0.2, CASTLE.z - 2), new THREE.Color(3.0, 1.6, 0.3), 36, 1.8);
+          g.fx.ringWave(new THREE.Vector3(CASTLE.x, CASTLE.y + 0.6, CASTLE.z - 2), new THREE.Color(2.8, 2.4, 0.9), 26, 1.4);
+          g.fx.burst(this.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), [new THREE.Color(3.0, 1.8, 0.3), new THREE.Color(3.2, 0.8, 0.2), new THREE.Color(2.8, 2.6, 1.2)], 280, { speed: 14, up: 7, size: 0.65, life: 2.2, gravity: 2.2 });
+          sfx.victory();
+          this.boss.visible = false;
+          g.showFloatingText('☀️ SUPERNOVA! UMBRA BESIEGT! 🏰', pp, '#ffe066');
+          g.showToast('🎉 Sols Supernova hat Umbra besiegt – das Sternenschloss leuchtet wieder! 💜', 10000);
+        }
+        const cam6 = new THREE.Vector3(CASTLE.x - 10.5, CASTLE.y + 7.5, CASTLE.z + 12.0);
+        g.camera.position.lerp(cam6, Math.min(1, delta * 2.8));
+        g.controls.target.lerp(new THREE.Vector3(CASTLE.x, CASTLE.y + 2.8, CASTLE.z - 3), Math.min(1, delta * 3.5));
         g.controls.update();
       }
     } else if (d.alive && d.st === 'phase2' && !this.cutscene) {
