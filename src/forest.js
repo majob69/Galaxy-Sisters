@@ -82,17 +82,16 @@ export class EnchantedForest {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); } catch (e) { /* ignore */ }
   }
 
-  // ---------- Unlock ----------
-  questsDone() {
-    const q = this.game.quests;
-    return q ? FOREST_QUESTS.filter(d => q.state.done[d.id]).length : 0;
+  // ---------- Unlock (only requires the Snowman's Forest Key!) ----------
+  hasForestKey() {
+    return !!(this.game.inventory && this.game.inventory.count('forest_key') > 0);
   }
 
   checkUnlock() {
     const was = this.unlocked;
-    this.unlocked = this.questsDone() >= FOREST_QUESTS.length;
+    this.unlocked = this.hasForestKey();
     if (this.unlocked && !was && this.announce) {
-      this.game.showToast('🌀 Alle Aufgaben erfüllt! Das Portal zum Zauberwald hat sich geöffnet – es steht nahe am Start. Dort wartet Morvanta …', 7000);
+      this.game.showToast('🌀 Mit dem 🗝️ Zauberwald-Schlüssel hat sich das Portal zum Zauberwald geöffnet!', 6500);
       sfx.victory();
     }
     this.announce = true;
@@ -389,7 +388,7 @@ export class EnchantedForest {
       if (d > 4) return null;
       return this.unlocked
         ? { dist: d, label: '🌀 In den Zauberwald reisen', action: () => this.travel(true) }
-        : { dist: d, label: `🔒 Portal (${this.questsDone()}/${FOREST_QUESTS.length} Aufgaben)`, action: () => this.game.showToast(`🔒 Das Portal öffnet sich, wenn alle Aufgaben erfüllt sind (${this.questsDone()}/${FOREST_QUESTS.length}). Schau ins Quest-Feld!`, 4500) };
+        : { dist: d, label: '🔒 Portal (🗝️ Zauberwald-Schlüssel benötigt)', action: () => this.game.showToast('🔒 Du brauchst den 🗝️ Zauberwald-Schlüssel! Baue den großen Schneemann im Schneeland, um ihn zu bekommen.', 5000) };
     }
     const dr = Math.hypot(pp.x - this.returnGate.x, pp.z - this.returnGate.z);
     if (dr < 4) return { dist: dr, label: '🌀 Zurück ins Himmelsgebirge', action: () => this.travel(false) };

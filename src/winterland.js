@@ -1555,6 +1555,19 @@ export class WinterLand {
 
     g.scene.add(marker);
     this.snowmanMarker = marker;
+
+    // If the player already earned the forest key in a saved inventory, keep the snowman built!
+    if (g.inventory && g.inventory.count('forest_key') > 0) {
+      this.snowmanBuilt = true;
+      this.snowballsCollected = 3;
+      this.snowballs.forEach(sb => { sb.collected = true; sb.group.visible = false; });
+      this.snowmanMarker.visible = false;
+      const giant = this.createSnowmanMesh(1.55, 0xff4d6d);
+      giant.position.set(sx, sy, sz);
+      giant.rotation.y = 0.25;
+      g.scene.add(giant);
+      g.colliders.push({ type: 'cylinder', x: sx, z: sz, radius: 1.3, minY: sy - 1, maxY: sy + 5.2 });
+    }
   }
 
   collectSnowball(sb) {
@@ -1591,9 +1604,13 @@ export class WinterLand {
     sfx.victory();
     g.fx.ringWave(new THREE.Vector3(x, y + 0.2, z), new THREE.Color(1.4, 2.4, 2.8), 6.5, 0.8);
     g.fx.burst(new THREE.Vector3(x, y + 2.6, z), [new THREE.Color(2.6, 2.4, 1.0), new THREE.Color(1.4, 2.4, 2.8)], 60, { speed: 6, up: 4, size: 0.4, gravity: 3 });
-    if (g.inventory) g.inventory.addCoins(30, 'Schneemann gebaut');
+    if (g.inventory) {
+      g.inventory.addCoins(30, 'Schneemann gebaut');
+      if (g.inventory.count('forest_key') <= 0) g.inventory.add('forest_key', 1, true);
+    }
+    if (g.forest) g.forest.checkUnlock();
     if (g.progression) g.progression.addXp(50, 'Großer Schneemann');
-    g.showToast('⛄ Juhu! Du hast den großen Schneemann gebaut! (+30 🪙)', 5000);
+    g.showToast('⛄ Juhu! Der Schneemann schenkt dir den 🗝️ Zauberwald-Schlüssel! Das Portal zum Zauberwald ist jetzt offen!', 6500);
   }
 
   // ---------- 8e. Giant illuminated Christmas Tree with ornaments, lights & gifts ----------

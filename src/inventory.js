@@ -52,7 +52,8 @@ export const ITEMS = {
   weight: { name: 'Sternen-Gewicht', icon: '⚖️', kind: 'tool', price: 12, desc: 'Leg es auf eine Platte des Sternen-Tors – sie bleibt gedrückt.' },
   candle: { name: 'Elementkerze', icon: '🕯️', kind: 'tool', price: 10, desc: 'Entzündet am Elemente-Schrein den nächsten Altar für 15 Sekunden.' },
   lantern: { name: 'Frostlaterne', icon: '🏮', kind: 'tool', price: 8, desc: 'Schützt eine Weile vor Glaciels Frost (nicht langsamer).' },
-  pickaxe: { name: 'Spitzhacke', icon: '⛏️', kind: 'tool', price: 0, desc: 'Damit baust du Eisen, Kupfer und Gold in den Minenschächten der Schneehöhle ab!' }
+  pickaxe: { name: 'Spitzhacke', icon: '⛏️', kind: 'tool', price: 0, desc: 'Damit baust du Eisen, Kupfer und Gold in den Minenschächten der Schneehöhle ab!' },
+  forest_key: { name: 'Zauberwald-Schlüssel', icon: '🗝️', kind: 'tool', price: 0, desc: 'Geschenk vom großen Schneemann im Schneeland – öffnet das Portal in den Zauberwald!' }
 };
 
 export const FURNITURE = Object.keys(ITEMS).filter(id => ITEMS[id].kind === 'furniture');
