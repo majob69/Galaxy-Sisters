@@ -161,15 +161,22 @@ export const bossMethods = {
 
   petrifyEnemies(duration) {
     this.petrifyWisps(duration);
-    if (this.wildlife) this.wildlife.petrify(duration);
+    if (this.wildlife) {
+      this.wildlife.petrify(duration);
+      (this.wildlife.foes || []).forEach(f => {
+        if (f.mesh && f.mesh.position.distanceTo(this.playerGroup.position) < 24) this.tintMeshGray(f.mesh, duration);
+      });
+    }
     if (this.glaciel.hittable && this.glaciel.pos.distanceTo(this.playerGroup.position) < 26) {
       if (this.coop.puppetBoss) this.coop.send({ t: 'boss3Hit', dmg: 0, pet: duration });
       else this.glaciel.petrify(duration);
+      this.tintMeshGray(this.glaciel.model || this.glaciel.group, duration);
       this.showFloatingText("🪨 GLACIEL VERSTEINERT!", this.glaciel.pos, "#bdc3c7");
     }
     if (this.morvanta.hittable && this.morvanta.pos.distanceTo(this.playerGroup.position) < 26) {
       if (this.coop.puppetBoss) this.coop.send({ t: 'boss2Hit', dmg: 0, pet: duration });
       else this.morvanta.petrify(duration);
+      this.tintMeshGray(this.morvanta.model || this.morvanta.group, duration);
       this.showFloatingText("🪨 MORVANTA VERSTEINERT!", this.morvanta.pos, "#bdc3c7");
     }
     if (this.bossData.alive) {
@@ -177,6 +184,7 @@ export const bossMethods = {
       if (dist < 26) {
         if (this.coop.puppetBoss) this.coop.send({ t: 'bossPetrify', dur: duration });
         else this.petrifyBoss(duration);
+        this.tintMeshGray(this.bossGroup, duration);
         this.showFloatingText("🪨 VORTOX VERSTEINERT!", this.bossGroup.position, "#bdc3c7");
       }
     }
@@ -186,6 +194,7 @@ export const bossMethods = {
         const dist = slime.position.distanceTo(this.playerGroup.position);
         if (dist < 22) {
           slime.userData.petrifiedTimer = duration;
+          this.tintMeshGray(slime, duration);
           this.fx.burst(slime.position.clone().setY(slime.position.y + 0.8), [new THREE.Color(1.3, 1.2, 1.1), new THREE.Color(0.9, 0.8, 0.7)], 18, { speed: 1.5, up: 1, size: 0.3 });
           this.showFloatingText("🪨 Versteinert!", slime.position, "#bdc3c7");
         }

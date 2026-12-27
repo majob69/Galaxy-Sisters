@@ -421,6 +421,7 @@ class GalaxySistersGame {
       cartBank: this.winterLand ? this.winterLand.cartBank : 0
     });
     this.photo.applyPose(delta);
+    this.updateAbilityAnim(delta);
 
     // 9.2 Projectiles & Particles
     this.updateProjectiles();
