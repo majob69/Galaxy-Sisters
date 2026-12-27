@@ -73,7 +73,7 @@ export class TutorialIsland {
     game.scene.add(this.root);
   }
 
-  makeSolidEyeTex(eyeColor, highlightColor) {
+  makeSolidEyeTex(eyeColor) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const ctx = c.getContext('2d');
@@ -82,41 +82,59 @@ export class TutorialIsland {
     ctx.beginPath();
     ctx.ellipse(64, 66, 46, 54, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = highlightColor;
-    ctx.beginPath();
-    ctx.arc(48, 44, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(76, 84, 6, 0, Math.PI * 2);
-    ctx.fill();
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
 
-  // ---------- Adorable Twin Tutorial Guides: White with Black Eyes (Nova) & Black with White Eyes (Nyx)! ----------
+  // ---------- Adorable Twin Tutorial Guides: Pure White with Black Eyes (Nova) & Pure Black with White Eyes (Nyx)! ----------
   buildGuideSister() {
     const { x: cx, z: cz, y: fy } = TUTORIAL;
 
-    const makeTwin = ({ offsetX, bodyHex, hairHex, trimHex, haloHex, eyeHex, hiHex, title }) => {
+    const makeTwin = ({ offsetX, isWhite, eyeHex, title }) => {
       const grp = new THREE.Group();
       grp.position.set(cx + offsetX, fy + 0.15, cz + 6.5);
       grp.scale.setScalar(0.82);
 
       const rig = new ChibiRig();
-      if (rig.mats) {
-        if (rig.mats.skin) { rig.mats.skin.color.setHex(bodyHex); }
-        if (rig.mats.hair) { rig.mats.hair.color.setHex(hairHex); rig.mats.hair.emissive.setHex(bodyHex === 0xffffff ? 0xd8c8ff : 0x1a1026); rig.mats.hair.emissiveIntensity = 0.22; }
-        if (rig.mats.dress) { rig.mats.dress.color.setHex(bodyHex); }
-        if (rig.mats.bodice) { rig.mats.bodice.color.setHex(bodyHex); }
-        if (rig.mats.trim) { rig.mats.trim.color.setHex(trimHex); }
-        if (rig.mats.shoe) { rig.mats.shoe.color.setHex(hairHex); }
-      }
-      // Custom crisp black eyes (for White Guide) or glowing white eyes (for Black Guide)!
+      const bodyHex = isWhite ? 0xffffff : 0x040406;
+      const monoMat = new THREE.MeshLambertMaterial({
+        color: bodyHex,
+        emissive: isWhite ? 0xffffff : 0x000000,
+        emissiveIntensity: isWhite ? 0.16 : 0
+      });
+      monoMat.userData.noNightGlow = true;
+
+      // Recolor EVERY single body, skin, hair, dress, boot & accessory mesh to pure white or pure black — zero other colors!
+      if (rig.emblemGroup) rig.emblemGroup.visible = false;
+      const eyeSet = new Set();
       if (rig.eyes) {
-        const eMat = new THREE.MeshBasicMaterial({ map: this.makeSolidEyeTex(eyeHex, hiHex), transparent: true, depthWrite: false });
         rig.eyes.forEach(eye => {
+          eye.traverse(ch => eyeSet.add(ch));
           if (eye.userData.plane) eye.userData.plane.visible = false;
+        });
+      }
+      rig.group.traverse(obj => {
+        if (!obj.isMesh || eyeSet.has(obj)) return;
+        // Hide pink blush & mouth meshes so there are no extra colors on the face
+        if (obj.material === rig.mats.blush || obj.material === rig.mats.mouth) {
+          obj.visible = false;
+          return;
+        }
+        obj.material = monoMat;
+      });
+      if (rig.mats) {
+        Object.keys(rig.mats).forEach(k => {
+          if (k === 'blush' || k === 'mouth') return;
+          if (rig.mats[k] && rig.mats[k].color) rig.mats[k].color.setHex(bodyHex);
+        });
+      }
+
+      // Pure solid black eyes (Nova) or pure glowing white eyes (Nyx)
+      if (rig.eyes) {
+        const eMat = new THREE.MeshBasicMaterial({ map: this.makeSolidEyeTex(eyeHex), transparent: true, depthWrite: false });
+        eMat.userData.noNightGlow = true;
+        rig.eyes.forEach(eye => {
           const m = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.21), eMat);
           m.position.z = 0.012;
           eye.add(m);
@@ -126,7 +144,7 @@ export class TutorialIsland {
 
       const halo = new THREE.Mesh(
         new THREE.TorusGeometry(0.32, 0.04, 6, 20),
-        new THREE.MeshBasicMaterial({ color: haloHex })
+        new THREE.MeshBasicMaterial({ color: bodyHex })
       );
       halo.rotation.x = Math.PI / 2;
       halo.position.y = 2.05;
@@ -145,30 +163,22 @@ export class TutorialIsland {
       return { grp, rig, halo };
     };
 
-    // 1. White Guide with Black Eyes (right side)
+    // 1. Pure White Guide with Pure Black Eyes (right side)
     const white = makeTwin({
       offsetX: 2.6,
-      bodyHex: 0xffffff,
-      hairHex: 0xf8f6ff,
-      trimHex: 0x1a1a24,
-      haloHex: 0xffe066,
-      eyeHex: '#111118',
-      hiHex: '#ffffff',
+      isWhite: true,
+      eyeHex: '#000000',
       title: '🤍 Licht-Fee Nova'
     });
     this.guideGroup = white.grp;
     this.guideRig = white.rig;
     this.guideHalo = white.halo;
 
-    // 2. Black Guide with White Eyes (left side)
+    // 2. Pure Black Guide with Pure White Eyes (left side)
     const black = makeTwin({
       offsetX: -2.6,
-      bodyHex: 0x16141f,
-      hairHex: 0x0d0b14,
-      trimHex: 0xffffff,
-      haloHex: 0xe6e0ff,
+      isWhite: false,
       eyeHex: '#ffffff',
-      hiHex: '#c8e6ff',
       title: '🖤 Schatten-Fee Nyx'
     });
     this.darkGuideGroup = black.grp;
