@@ -48,11 +48,14 @@ export class SaveGame {
   // ---------- Snapshot ----------
   snapshot() {
     const g = this.game;
+    const pp = g.playerGroup.position;
+    const zone = pp.x > 300 ? 'forest' : (pp.x < -300 ? 'castle' : 'valley');
     return {
       v: 1,
       savedAt: Date.now(),
       sister: g.activeSisterIdx,
-      pos: Math.abs(g.playerGroup.position.x) > 300 ? { x: g.forest.portal.x, z: g.forest.portal.z + 3.5 } : { x: g.playerGroup.position.x, z: g.playerGroup.position.z },
+      zone,
+      pos: { x: pp.x, z: pp.z },
       dayP: g.dayNight.p,
       vortox: !g.bossData.alive,
       gate: g.stargate.open,
@@ -78,11 +81,13 @@ export class SaveGame {
 
   sanitize(s) {
     if (!s || typeof s !== 'object') return null;
+    const zone = (s.zone === 'forest' || s.zone === 'castle') ? s.zone : 'valley';
     return {
       v: 1,
       savedAt: num(s.savedAt, 0, 4e12),
       sister: num(s.sister | 0, 0, 3),
-      pos: { x: num(s.pos && s.pos.x, -96, 96), z: num(s.pos && s.pos.z, -96, 96) },
+      zone,
+      pos: { x: num(s.pos && s.pos.x, -720, 720), z: num(s.pos && s.pos.z, -400, 480) },
       dayP: num(s.dayP, 0, 0.9999, 0.1),
       vortox: !!s.vortox,
       gate: !!s.gate,
@@ -105,11 +110,30 @@ export class SaveGame {
     if (s.shrine) g.shrine.restoreSolved();
     g.dayNight.p = s.dayP;
     g.switchSister(s.sister);
-    const y = g.getTerrainHeight(s.pos.x, s.pos.z);
-    if (g.getWaterSurface(s.pos.x, s.pos.z) === null && !g.checkWallCollision(s.pos.x, s.pos.z, 0.5, y)) {
-      g.playerGroup.position.set(s.pos.x, y, s.pos.z);
-      if (g.prevPlayerPos) g.prevPlayerPos.copy(g.playerGroup.position);
+
+    // Spawn rules:
+    // - Last in Zauberwald -> spawn in Zauberwald
+    // - Last in Sternenschloss -> spawn in Sternenschloss
+    // - Last in Himmelsgebirge / Winterland / Kirschblütenberg / Tempel -> spawn on the Star in the Temple!
+    if (s.zone === 'forest' && s.pos.x > 300) {
+      const y = g.getTerrainHeight(s.pos.x, s.pos.z);
+      g.playerGroup.position.set(s.pos.x, y + 0.05, s.pos.z);
+      if (g.forest) g.forest.inForest = true;
+    } else if (s.zone === 'castle' && s.pos.x < -300) {
+      const y = g.getTerrainHeight(s.pos.x, s.pos.z);
+      g.playerGroup.position.set(s.pos.x, y + 0.05, s.pos.z);
+      if (g.castle) g.castle.inCastle = true;
+    } else if (g.templeSpawn) {
+      g.playerGroup.position.copy(g.templeSpawn);
+      g.playerGroup.rotation.y = 0;
     }
+
+    const pp = g.playerGroup.position;
+    g.camera.position.set(pp.x, pp.y + 5.2, pp.z + 9.5);
+    if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
+    if (g.prevPlayerPos) g.prevPlayerPos.copy(pp);
+    g.controls.target.set(pp.x, pp.y + 1.6, pp.z);
+    g.controls.update();
     return true;
   }
 
