@@ -409,7 +409,8 @@ class GalaxySistersGame {
     }
 
     // 9.1 Player Movement with verified physics
-    const inCutscene = !!((this.forest && this.forest.cutscene) || (this.morvanta && this.morvanta.defeatCutscene));
+    const morvAwaken = !!(this.morvanta && this.morvanta.d && this.morvanta.d.alive && this.morvanta.d.st === 'awaken');
+    const inCutscene = !!((this.forest && this.forest.cutscene) || (this.morvanta && this.morvanta.defeatCutscene) || morvAwaken);
     if (!inCutscene) {
       this.updatePlayerMovement(delta, dtFactor);
     }
@@ -487,7 +488,7 @@ class GalaxySistersGame {
 
     // Camera follow (or dedicated zoomed-in minecart chase camera / cutscene camera)
     const playerPos = this.playerGroup.position;
-    if ((this.forest && this.forest.cutscene) || (this.morvanta && this.morvanta.defeatCutscene)) {
+    if ((this.forest && this.forest.cutscene) || (this.morvanta && (this.morvanta.defeatCutscene || (this.morvanta.d && this.morvanta.d.alive && this.morvanta.d.st === 'awaken')))) {
       // Cutscene controls camera smoothly without fighting normal orbit follow
       if (!this.prevPlayerPos) this.prevPlayerPos = playerPos.clone();
       this.prevPlayerPos.copy(playerPos);

@@ -157,7 +157,8 @@ export class StarCastle {
 
   get unlocked() {
     const q = this.game.quests;
-    return !!(q && q.state.done.morvanta) || this.forceUnlock === true;
+    const morvantaBeaten = !!(this.game.morvanta && !this.game.morvanta.d.alive);
+    return morvantaBeaten || !!(q && q.state.done.morvanta) || this.forceUnlock === true;
   }
 
   get puppet() { return this.game.coop.puppetBoss; }

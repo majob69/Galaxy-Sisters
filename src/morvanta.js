@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { sfx } from './game/shared.js';
 import { ArenaLock } from './arenas.js';
+import { createSoftSpriteTexture } from './water.js';
 import { FOREST_ARENA, FOREST_PAVILION, inForestArea, forestHeight } from './forest.js';
 
 const MAX_HP = 320;
@@ -519,7 +520,7 @@ export class Morvanta {
     g.progression.addXp(200, 'Morvanta besiegt');
     g.inventory.addCoins(120, 'Morvanta');
     if (g.saveGame) g.saveGame.save();
-    g.quests.mark('morvanta', 'boss', 'Morvanta besiegt');
+    try { if (g.quests) g.quests.mark('morvanta', 'boss', 'Morvanta besiegt'); } catch (e) { /* boss quests removed */ }
     for (let i = 0; i < 3; i++) g.dropLoot(this.pos.clone().setY(this.groundAt(this.pos.x, this.pos.z)), { dust: 1, heart: 1 });
     this.startDefeatCutscene();
   }
@@ -790,23 +791,26 @@ export class Morvanta {
     if (d.st === 'awaken') {
       d.awake = true;
       const baseY = this.groundAt(this.center.x, this.center.z);
-      if (d.timer < 1.8) {
-        // Cocoon rises smoothly into the air
-        const u = d.timer / 1.8;
+      // 0..2.8s: Sister backs against the sealed barrier wall with an anime sweatdrop while cocoon sleeps/pulses
+      // 2.8..4.6s: Cocoon rises into the air
+      // 4.6..7.6s: Light burst + left then right wings unfold
+      // 7.6..8.6s: Descend to combat hover height
+      if (d.timer < 2.8) {
+        this.pos.set(this.center.x, baseY + 4.2, this.center.z);
+      } else if (d.timer < 4.6) {
+        const u = (d.timer - 2.8) / 1.8;
         const ease = u * u * (3 - 2 * u);
         this.pos.set(this.center.x, baseY + 4.2 + ease * 6.3, this.center.z);
-      } else if (d.timer < 4.8) {
-        // Hover high in the air while light fades and wings unfold one side at a time
+      } else if (d.timer < 7.6) {
         this.pos.set(this.center.x, baseY + 10.5, this.center.z);
       } else {
-        // Descend gracefully into combat hover height
-        const du = Math.min(1, (d.timer - 4.8) / 1.0);
+        const du = Math.min(1, (d.timer - 7.6) / 1.0);
         const ease = du * du * (3 - 2 * du);
         this.pos.set(this.center.x, baseY + 10.5 - ease * (10.5 - HOVER_H), this.center.z);
       }
       const focus = this.nearestCandidate();
       if (focus) this.faceTo(focus.pos.x, focus.pos.z);
-      if (d.timer > 5.8) this.setState('hover');
+      if (d.timer > 8.6) this.setState('hover');
       return;
     }
 
@@ -1062,18 +1066,22 @@ export class Morvanta {
     const awakening = d.alive && d.st === 'awaken';
     const awT = awakening ? d.timer : 0;
 
-    // During awakening: cocoon rises (0..1.8s), bursts into a bright light moment (1.8s), then Morvanta appears!
-    this.cocoon.visible = d.alive && (asleep || (awakening && awT < 1.85));
-    this.group.visible = d.alive && (!asleep && (!awakening || awT >= 1.82));
+    // During awakening:
+    //  0.0..2.8s: Sister backs up & presses her BACK against the sealed wall + anime sweatdrop rolls down her head!
+    //  2.8..4.6s: Camera focuses on Morvanta as the cocoon rises!
+    //  4.6..8.6s: Bright light moment -> left wing unfolds -> right wing unfolds -> battle begins!
+    const mT = awakening ? Math.max(0, awT - 2.8) : 0; // Morvanta's transformation clock starts AFTER sister's wall scene!
+    this.cocoon.visible = d.alive && (asleep || (awakening && mT < 1.85));
+    this.group.visible = d.alive && (!asleep && (!awakening || mT >= 1.82));
 
-    if (awakening && awT < 1.85) {
-      const u = Math.min(1, awT / 1.8);
+    if (awakening && awT >= 2.8 && mT < 1.85) {
+      const u = Math.min(1, mT / 1.8);
       const ease = u * u * (3 - 2 * u);
-      const wobble = Math.sin(awT * 28) * 0.14 * u;
+      const wobble = Math.sin(mT * 28) * 0.14 * u;
       this.cocoon.position.set(
         this.center.x + wobble,
         this.groundAt(this.center.x, this.center.z) + 4.2 + ease * 6.3,
-        this.center.z + Math.cos(awT * 24) * 0.14 * u
+        this.center.z + Math.cos(mT * 24) * 0.14 * u
       );
       this.cocoon.rotation.y += delta * (0.8 + u * 6.5);
       this.cocoon.scale.setScalar(1 + u * 0.25);
@@ -1085,77 +1093,119 @@ export class Morvanta {
       this.cocoon.rotation.y += delta * 0.4;
     }
 
-    // Dramatic Light Moment & Sequential Wing Unfold triggers during awakening
+    // Helper: create/remove cute glossy anime sweatdrop on sister's temple
+    const ensureSweatdrop = (show, dropProgress = 0) => {
+      const head = g.playerRig ? g.playerRig.head : null;
+      if (!head) return;
+      if (show) {
+        if (!this._sweatDrop) {
+          const drop = new THREE.Group();
+          const mat = new THREE.MeshBasicMaterial({ color: 0x72d6ff, transparent: true, opacity: 0.92 });
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.13, 10), mat);
+          tip.position.y = 0.085;
+          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          shine.position.set(0.02, 0.015, 0.055);
+          drop.add(ball, tip, shine);
+          head.add(drop);
+          this._sweatDrop = drop;
+        }
+        this._sweatDrop.visible = true;
+        this._sweatDrop.position.set(0.32, 0.16 - dropProgress * 0.28, 0.28);
+        this._sweatDrop.scale.setScalar(0.85 + Math.sin(dropProgress * Math.PI) * 0.3);
+      } else if (this._sweatDrop) {
+        head.remove(this._sweatDrop);
+        this._sweatDrop = null;
+      }
+    };
+
+    // Awakening Cutscene Choreography & Dedicated Camera
     if (awakening) {
-      if (awT >= 1.8 && !this._awFlash) {
-        this._awFlash = true;
-        g.fx.flash(this.pos.clone(), new THREE.Color(2.8, 2.2, 3.0), 14, 0.9);
-        g.fx.ringWave(this.pos.clone(), new THREE.Color(2.4, 1.4, 2.8), 16, 1.0);
-        g.fx.burst(this.pos.clone(), [new THREE.Color(2.6, 1.2, 2.8), new THREE.Color(2.8, 2.2, 0.9), new THREE.Color(2.6, 2.4, 2.8)], 110, { speed: 9, up: 3, size: 0.55, life: 1.3, gravity: 1.5 });
-        sfx.magicSkill(3);
-      }
-      if (awT >= 2.35 && !this._awWingL) {
-        this._awWingL = true;
-        g.fx.burst(this.pos.clone().add(new THREE.Vector3(-2.4, 0.5, 0)), [new THREE.Color(1.8, 0.8, 2.8), new THREE.Color(2.6, 2.0, 0.8)], 35, { speed: 4.5, up: 1.5, size: 0.38, gravity: 1 });
-        sfx.collect();
-      }
-      if (awT >= 3.55 && !this._awWingR) {
-        this._awWingR = true;
-        g.fx.burst(this.pos.clone().add(new THREE.Vector3(2.4, 0.5, 0)), [new THREE.Color(2.6, 0.9, 2.2), new THREE.Color(2.6, 2.0, 0.8)], 35, { speed: 4.5, up: 1.5, size: 0.38, gravity: 1 });
-        sfx.collect();
-      }
-      if (awT >= 4.75 && !this._awRoar) {
-        this._awRoar = true;
-        g.fx.ringWave(this.pos.clone(), new THREE.Color(2.6, 1.8, 0.8), 14, 0.9);
-        sfx.victory();
-      }
-      // Sister leans against the sealed glowing arena wall and tries to push her way out, but can't!
-      if (awT >= 2.5 && awT < 5.15 && g.playerRig && g.playerGroup) {
-        const pp = g.playerGroup.position;
+      const pp = g.playerGroup ? g.playerGroup.position : null;
+      if (awT < 2.8 && pp && g.playerRig) {
+        // PART 1 (0..2.8s): Sister backs up, presses her BACK against the sealed arena wall, sweatdrop rolls down her head!
         const dx = pp.x - this.center.x;
         const dz = pp.z - this.center.z;
         const dist = Math.hypot(dx, dz) || 1;
         const outX = dx / dist;
         const outZ = dz / dist;
-        const wallR = ARENA_RADIUS - 1.15;
-        const wallTarget = new THREE.Vector3(
+        const wallR = ARENA_RADIUS - 1.05;
+        const wallPos = new THREE.Vector3(
           this.center.x + outX * wallR,
           this.groundAt(this.center.x + outX * wallR, this.center.z + outZ * wallR) + 0.05,
           this.center.z + outZ * wallR
         );
-        const pu = (awT - 2.5) / 2.65;
-        if (pu < 0.35) {
-          pp.lerp(wallTarget, Math.min(1, delta * 5.5));
-          g.playerGroup.rotation.y = Math.atan2(outX, outZ);
-        } else if (pu < 0.85) {
-          g.playerGroup.rotation.y = Math.atan2(outX, outZ);
-          if (g.playerRig.torso) g.playerRig.torso.rotation.x = 0.28 + Math.sin(awT * 14) * 0.07;
-          if (g.playerRig.arms) {
-            g.playerRig.arms[0].rotation.set(-1.62 + Math.sin(awT * 14) * 0.1, 0.2, 0.12);
-            g.playerRig.arms[1].rotation.set(-1.62 - Math.sin(awT * 14) * 0.1, -0.2, -0.12);
-          }
-          if (Math.random() < delta * 10) {
-            const handPos = pp.clone().add(new THREE.Vector3(outX * 0.65, 1.25, outZ * 0.65));
-            g.fx.burst(handPos, [new THREE.Color(1.8, 0.7, 2.8), new THREE.Color(2.4, 1.4, 2.6)], 5, { speed: 2.2, up: 0.8, size: 0.22, gravity: 0.5 });
-          }
-        } else {
-          if (g.playerRig.torso) g.playerRig.torso.rotation.x *= 0.85;
-          g.playerGroup.rotation.y = Math.atan2(-outX, -outZ);
+        pp.lerp(wallPos, Math.min(1, delta * 4.5));
+        // Face INWARD (back pressed against the glowing barrier wall!)
+        g.playerGroup.rotation.y = Math.atan2(-outX, -outZ);
+        if (g.playerRig.torso) g.playerRig.torso.rotation.x = -0.14;
+        if (g.playerRig.arms) {
+          // Arms braced sideways/back against the barrier wall behind her
+          g.playerRig.arms[0].rotation.set(0.45, 0, 0.42);
+          g.playerRig.arms[1].rotation.set(0.45, 0, -0.42);
         }
-      }
-      // Glowing light orb expanding & fading around Morvanta at the light moment (1.65s .. 2.55s)
-      if (this.awakenOrb) {
-        const showOrb = awT >= 1.55 && awT < 2.6;
-        this.awakenOrb.visible = showOrb;
-        if (showOrb) {
-          this.awakenOrb.position.copy(this.pos);
-          const ou = (awT - 1.55) / 1.05;
-          const peak = Math.sin(ou * Math.PI);
-          this.awakenOrb.scale.setScalar(1.4 + ou * 7.5);
-          this.awakenOrb.material.opacity = peak * 0.88;
+        // Anime sweatdrop slides down her temple from t=0.6s to 2.6s!
+        const dropP = Math.max(0, Math.min(1, (awT - 0.55) / 2.0));
+        ensureSweatdrop(awT > 0.55, dropP);
+
+        // Camera frames her face & back pressed against the glowing barrier!
+        const sisCam = pp.clone().add(new THREE.Vector3(-outX * 3.6 + outZ * 1.1, 1.85, -outZ * 3.6 - outX * 1.1));
+        g.camera.position.lerp(sisCam, Math.min(1, delta * 3.5));
+        g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 1.45, 0)), Math.min(1, delta * 4.5));
+        g.controls.update();
+      } else {
+        // PART 2 (2.8..8.6s): Focus camera directly on Morvanta's rising cocoon, light burst & wing unfold!
+        ensureSweatdrop(false);
+        if (g.playerRig && g.playerRig.torso) g.playerRig.torso.rotation.x *= 0.85;
+
+        if (mT >= 1.8 && !this._awFlash) {
+          this._awFlash = true;
+          g.fx.flash(this.pos.clone(), new THREE.Color(2.8, 2.2, 3.0), 14, 0.9);
+          g.fx.ringWave(this.pos.clone(), new THREE.Color(2.4, 1.4, 2.8), 16, 1.0);
+          g.fx.burst(this.pos.clone(), [new THREE.Color(2.6, 1.2, 2.8), new THREE.Color(2.8, 2.2, 0.9), new THREE.Color(2.6, 2.4, 2.8)], 110, { speed: 9, up: 3, size: 0.55, life: 1.3, gravity: 1.5 });
+          sfx.magicSkill(3);
+        }
+        if (mT >= 2.35 && !this._awWingL) {
+          this._awWingL = true;
+          g.fx.burst(this.pos.clone().add(new THREE.Vector3(-2.4, 0.5, 0)), [new THREE.Color(1.8, 0.8, 2.8), new THREE.Color(2.6, 2.0, 0.8)], 35, { speed: 4.5, up: 1.5, size: 0.38, gravity: 1 });
+          sfx.collect();
+        }
+        if (mT >= 3.55 && !this._awWingR) {
+          this._awWingR = true;
+          g.fx.burst(this.pos.clone().add(new THREE.Vector3(2.4, 0.5, 0)), [new THREE.Color(2.6, 0.9, 2.2), new THREE.Color(2.6, 2.0, 0.8)], 35, { speed: 4.5, up: 1.5, size: 0.38, gravity: 1 });
+          sfx.collect();
+        }
+        if (mT >= 4.75 && !this._awRoar) {
+          this._awRoar = true;
+          g.fx.ringWave(this.pos.clone(), new THREE.Color(2.6, 1.8, 0.8), 14, 0.9);
+          sfx.victory();
+        }
+        // Glowing light orb expanding & fading around Morvanta at the light moment
+        if (this.awakenOrb) {
+          const showOrb = mT >= 1.55 && mT < 2.6;
+          this.awakenOrb.visible = showOrb;
+          if (showOrb) {
+            this.awakenOrb.position.copy(this.pos);
+            const ou = (mT - 1.55) / 1.05;
+            const peak = Math.sin(ou * Math.PI);
+            this.awakenOrb.scale.setScalar(1.4 + ou * 7.5);
+            this.awakenOrb.material.opacity = peak * 0.88;
+          }
+        }
+        // Dedicated camera aimed right at Morvanta throughout her transformation!
+        if (pp) {
+          const dirToPlayer = new THREE.Vector3(pp.x - this.center.x, 0, pp.z - this.center.z);
+          if (dirToPlayer.lengthSq() < 0.01) dirToPlayer.set(0, 0, 1);
+          dirToPlayer.normalize();
+          const focusPos = mT < 1.8 ? this.cocoon.position : this.pos;
+          const bossCam = focusPos.clone().addScaledVector(dirToPlayer, 13.5).add(new THREE.Vector3(0, 1.8, 0));
+          g.camera.position.lerp(bossCam, Math.min(1, delta * 2.6));
+          g.controls.target.lerp(focusPos.clone().add(new THREE.Vector3(0, 0.8, 0)), Math.min(1, delta * 3.8));
+          g.controls.update();
         }
       }
     } else {
+      ensureSweatdrop(false);
       this._awFlash = this._awWingL = this._awWingR = this._awRoar = false;
       if (this.awakenOrb) this.awakenOrb.visible = false;
     }
@@ -1197,16 +1247,16 @@ export class Morvanta {
       this.wings.forEach((w, i) => {
         const side = w.userData.side;
         if (awakening) {
-          // Sequential dramatic wing-unfold: LEFT wings open first (2.35..3.55s), then RIGHT wings (3.55..4.75s)!
-          if (awT < 4.75) {
+          // Sequential dramatic wing-unfold: LEFT wings open first (mT 2.35..3.55s), then RIGHT wings (mT 3.55..4.75s)!
+          if (mT < 4.75) {
             const openAmt = side < 0
-              ? easeOut((awT - 2.35) / 1.15)
-              : easeOut((awT - 3.55) / 1.15);
+              ? easeOut((mT - 2.35) / 1.15)
+              : easeOut((mT - 3.55) / 1.15);
             // Folded tightly at -1.25 -> gracefully unfurled to +0.28!
             w.rotation.z = side * (-1.25 + openAmt * 1.53);
           } else {
             // Proud first majestic wingbeat!
-            const beat = Math.sin((awT - 4.75) * 6.5 + (i > 1 ? 0.35 : 0)) * 0.55;
+            const beat = Math.sin((mT - 4.75) * 6.5 + (i > 1 ? 0.35 : 0)) * 0.55;
             w.rotation.z = side * (0.28 + beat);
           }
         } else {
