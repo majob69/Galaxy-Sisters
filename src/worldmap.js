@@ -166,7 +166,6 @@ export class WorldMap {
       add(g.stargate.center.x, g.stargate.center.z, '⭐', 'Sternen-Tor');
       add(g.shrine.center.x, g.shrine.center.z, '🔮', 'Schrein');
       add(32, 30, '👾', 'Vortox-Arena');
-      add(g.glaciel.center.x, g.glaciel.center.z, '❄️', 'Glaciel');
       add(g.challenges.spiral.x, g.challenges.spiral.z, '🧗', 'Frost-Spirale');
       add(g.challenges.glacier.x, g.challenges.glacier.z, '🧊', 'Gletscher-Sprünge');
       add(g.forest.portal.x, g.forest.portal.z, '🌀', 'Zauberwald-Portal');
@@ -182,6 +181,7 @@ export class WorldMap {
       add(-10, -176, '⛄', 'Schneemann-Platz');
       add(24, -172, '🏔️', 'Iglu');
       add(-34, -168, '🏔️', 'Iglu');
+      add(g.glaciel.center.x, g.glaciel.center.z, '❄️', 'Frostgolem Glaciel');
       add(WINTER_CAVE.x, WINTER_CAVE.z + 6, '⛏️', 'Große Eismine');
     } else if (w.id === 'forest') {
       add(FOREST.x, FOREST.z, '💜', 'Herz des Waldes');
@@ -221,6 +221,7 @@ export class WorldMap {
     };
     if (w.id === 'valley') {
       circle(32, 30, 19, 'rgba(90, 170, 255, 0.9)');
+    } else if (w.id === 'winter') {
       circle(g.glaciel.center.x, g.glaciel.center.z, 14, 'rgba(90, 170, 255, 0.9)');
     } else if (w.id === 'forest') {
       ctx.fillStyle = 'rgba(200, 120, 255, 0.55)';

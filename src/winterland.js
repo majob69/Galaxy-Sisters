@@ -78,6 +78,13 @@ export function winterHeight(x, z) {
     h += (FLOOR_Y - h) * k;
   }
 
+  // Flatten the Frostgolem (Glaciel) arena clearing in western Schneeland
+  const dg = Math.hypot(x - (-48), z - (-242));
+  if (dg < 22) {
+    const k = 1 - smoothstep(15, 22, dg);
+    h += (FLOOR_Y - h) * k;
+  }
+
   // Distant snowy mountain rim ONLY far outside the playable snow biome (never inside it, never on the bridge side)
   if (r > WINTER.r + 4 && z < WINTER_PASS.zEnd - 6) {
     const caveGap = 1 - smoothstep(16, 36, Math.hypot(x - WINTER_CAVE.x, z - WINTER_CAVE.z));

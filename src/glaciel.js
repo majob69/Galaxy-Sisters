@@ -34,7 +34,8 @@ const r2 = (v) => Math.round(v * 100) / 100;
 export class Glaciel {
   constructor(game, avoid = []) {
     this.game = game;
-    this.center = findFlatSpot(game, { target: { x: 60, z: -50 }, radius: ARENA_RADIUS, extent: 70, avoid, pull: 0.06 });
+    // Frostgolem Glaciel now resides in the snowy plains of Schneeland (WinterLand)
+    this.center = { x: -48, z: -242 };
     this.d = {
       st: 'sleep', hp: MAX_HP, maxHp: MAX_HP, alive: true, awake: false, timer: 0, pet: 0,
       cr: [CRYSTAL_HP, CRYSTAL_HP, CRYSTAL_HP], zones: [], zid: 0, attackIdx: 0, sl: null
