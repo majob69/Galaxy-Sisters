@@ -383,7 +383,10 @@ class GalaxySistersGame {
       grounded: this.isGrounded,
       swimming: this.isSwimming,
       velY: this.playerVelY,
-      downed: this.isDowned
+      downed: this.isDowned,
+      ridingCart: !!(this.winterLand && this.winterLand.ridingCart),
+      cartSpeed: this.winterLand ? this.winterLand.cartSpeed : 0,
+      cartBank: this.winterLand ? this.winterLand.cartBank : 0
     });
     this.photo.applyPose(delta);
 
@@ -440,26 +443,38 @@ class GalaxySistersGame {
       sfx.setBGMMode(dist < 28 ? 'boss' : 'peaceful');
     }
 
-    // Camera follow (undo last frame's collision push so the chosen zoom is kept)
-    if (this.cameraDesired) this.camera.position.copy(this.cameraDesired);
+    // Camera follow (or dedicated zoomed-in minecart chase camera)
     const playerPos = this.playerGroup.position;
-    if (!this.prevPlayerPos) {
-      this.prevPlayerPos = playerPos.clone();
-    }
-    const deltaMove = new THREE.Vector3().subVectors(playerPos, this.prevPlayerPos);
-    this.camera.position.add(deltaMove);
-    this.prevPlayerPos.copy(playerPos);
+    if (this.winterLand && this.winterLand.ridingCart) {
+      this.winterLand.updateCartCamera(delta);
+      if (!this.prevPlayerPos) this.prevPlayerPos = playerPos.clone();
+      this.prevPlayerPos.copy(playerPos);
+      if (!this.cameraDesired) this.cameraDesired = new THREE.Vector3();
+      this.cameraDesired.copy(this.camera.position);
+    } else {
+      if (Math.abs(this.camera.fov - 60) > 0.05) {
+        this.camera.fov += (60 - this.camera.fov) * Math.min(1, delta * 5);
+        this.camera.updateProjectionMatrix();
+      }
+      if (this.cameraDesired) this.camera.position.copy(this.cameraDesired);
+      if (!this.prevPlayerPos) {
+        this.prevPlayerPos = playerPos.clone();
+      }
+      const deltaMove = new THREE.Vector3().subVectors(playerPos, this.prevPlayerPos);
+      this.camera.position.add(deltaMove);
+      this.prevPlayerPos.copy(playerPos);
 
-    const targetY = playerPos.y + 1.6;
-    this.controls.target.lerp(
-      new THREE.Vector3(playerPos.x, targetY, playerPos.z),
-      0.22
-    );
-    this.autoFollowCamera(delta);
-    this.controls.update();
-    if (!this.cameraDesired) this.cameraDesired = new THREE.Vector3();
-    this.cameraDesired.copy(this.camera.position);
-    this.resolveCameraCollision();
+      const targetY = playerPos.y + 1.6;
+      this.controls.target.lerp(
+        new THREE.Vector3(playerPos.x, targetY, playerPos.z),
+        0.22
+      );
+      this.autoFollowCamera(delta);
+      this.controls.update();
+      if (!this.cameraDesired) this.cameraDesired = new THREE.Vector3();
+      this.cameraDesired.copy(this.camera.position);
+      this.resolveCameraCollision();
+    }
 
     // Sky dome stays centered on the camera
     this.skyDome.position.copy(this.camera.position);

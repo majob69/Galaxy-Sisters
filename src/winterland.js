@@ -182,6 +182,8 @@ export class WinterLand {
     this.cartT = 0;
     this.cartSpeed = 6.5;
     this.cartRideTime = 0;
+    this.cartBank = 0;
+    this.cartTan = new THREE.Vector3(0, 0, -1);
     this.railTickAcc = 0;
 
     this.buildGround();
@@ -190,6 +192,7 @@ export class WinterLand {
     this.buildBigCaveAndMineShafts();
     this.buildPickaxeChest();
     this.buildRailsAndMinecart();
+    this.buildCartHUD();
     this.buildOreNodes();
     this.buildSnowFirs();
     this.buildIceCrystals();
@@ -689,8 +692,10 @@ export class WinterLand {
       });
     }
 
-    // Build the Minecart mesh
+    // Build the Minecart mesh (inner body tilts into turns, wheels spin!)
     const cart = new THREE.Group();
+    const cartBody = new THREE.Group();
+    cart.add(cartBody);
     const bodyMat = new THREE.MeshLambertMaterial({ color: 0x475569, flatShading: true });
     const trimMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8, flatShading: true });
     const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
@@ -699,35 +704,60 @@ export class WinterLand {
     // Cart tub (hollow walls + floor so sister visibly sits inside)
     const floor = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.14, 1.75), bodyMat);
     floor.position.y = 0.34;
-    cart.add(floor);
+    cartBody.add(floor);
     [-0.6, 0.6].forEach(sx => {
       const side = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.72, 1.8), bodyMat);
       side.position.set(sx, 0.72, 0);
-      cart.add(side);
+      cartBody.add(side);
       const rim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 1.86), trimMat);
       rim.position.set(sx, 1.08, 0);
-      cart.add(rim);
+      cartBody.add(rim);
     });
     [-0.86, 0.86].forEach(sz => {
       const end = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, 0.1), bodyMat);
       end.position.set(0, 0.72, sz);
-      cart.add(end);
+      cartBody.add(end);
     });
-    // 4 wheels
+    // 4 spinning wheels with spoke markers
+    this.cartWheels = [];
     [[-0.58, -0.58], [0.58, -0.58], [-0.58, 0.58], [0.58, 0.58]].forEach(([wx, wz]) => {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 10), wheelMat);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 8), wheelMat);
       wheel.rotation.z = Math.PI / 2;
       wheel.position.set(wx, 0.22, wz);
       cart.add(wheel);
+      this.cartWheels.push(wheel);
     });
-    // Front headlamp
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), headLampMat);
+    // Front headlamp + dynamic tunnel headlight
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), headLampMat);
     lamp.position.set(0, 0.85, 0.94);
-    cart.add(lamp);
+    cartBody.add(lamp);
+    this.cartLight = new THREE.PointLight(0xffeaa0, 2.4, 24);
+    this.cartLight.position.set(0, 1.3, 1.8);
+    cartBody.add(this.cartLight);
 
     this.cart = cart;
+    this.cartBody = cartBody;
     this.positionCartAt(0);
     g.scene.add(cart);
+  }
+
+  buildCartHUD() {
+    const fx = document.createElement('div');
+    fx.id = 'minecart-speed-fx';
+    fx.className = 'minecart-speed-fx';
+    document.body.appendChild(fx);
+    this.cartSpeedFx = fx;
+
+    const hud = document.createElement('div');
+    hud.id = 'minecart-hud';
+    hud.className = 'minecart-hud';
+    hud.innerHTML =
+      '<div class="minecart-hud-top"><span class="minecart-hud-icon">🚃</span><span id="minecart-kmh">23 km/h</span><span class="minecart-hud-hint">F / Space = Aussteigen</span></div>' +
+      '<div class="minecart-bar"><div class="minecart-bar-fill" id="minecart-bar-fill"></div></div>';
+    document.body.appendChild(hud);
+    this.cartHud = hud;
+    this.cartKmhEl = hud.querySelector('#minecart-kmh');
+    this.cartBarEl = hud.querySelector('#minecart-bar-fill');
   }
 
   positionCartAt(u) {
@@ -736,6 +766,7 @@ export class WinterLand {
     const tan = this.railCurve.getTangentAt(t).normalize();
     this.cart.position.set(p.x, FLOOR_Y + 0.14, p.z);
     this.cart.rotation.y = Math.atan2(tan.x, tan.z);
+    this.cartTan.copy(tan);
     return { p, tan };
   }
 
@@ -744,10 +775,17 @@ export class WinterLand {
     this.ridingCart = true;
     this.cartRideTime = 0;
     this.cartSpeed = 6.5;
+    this.cartBank = 0;
     this.railTickAcc = 0;
     if (g.moveVel) g.moveVel.set(0, 0, 0);
-    sfx.jump();
-    g.showToast('🚃 Minecart-Fahrt gestartet! Je länger du fährst, desto schneller wirst du! (F oder Space zum Aussteigen)', 4500);
+    if (this.cartHud) this.cartHud.classList.add('active');
+    if (this.cartSpeedFx) this.cartSpeedFx.classList.add('active');
+    // Cool launch ring & burst animation!
+    const p = this.cart.position;
+    g.fx.ringWave(p.clone(), new THREE.Color(1.0, 2.2, 2.8), 4.2, 0.55);
+    g.fx.burst(p.clone().setY(p.y + 0.9), [new THREE.Color(1.2, 2.4, 2.8), new THREE.Color(2.6, 2.1, 0.8)], 28, { speed: 4, up: 2.5, size: 0.34, gravity: 2.5 });
+    sfx.magicSkill(1);
+    g.showToast('🚃 Los geht’s! Je länger du fährst, desto schneller wirst du! (F oder Space zum Aussteigen)', 4200);
   }
 
   exitCart() {
@@ -756,6 +794,16 @@ export class WinterLand {
     this.ridingCart = false;
     this.cartRideTime = 0;
     this.cartSpeed = 6.5;
+    this.cartBank = 0;
+    if (this.cartBody) {
+      this.cartBody.rotation.z = 0;
+      this.cartBody.position.y = 0;
+    }
+    if (this.cartHud) this.cartHud.classList.remove('active');
+    if (this.cartSpeedFx) {
+      this.cartSpeedFx.classList.remove('active');
+      this.cartSpeedFx.style.opacity = '0';
+    }
     // Place player safely right beside the minecart
     const side = new THREE.Vector3(Math.cos(this.cart.rotation.y), 0, -Math.sin(this.cart.rotation.y));
     const px = this.cart.position.x + side.x * 1.65;
@@ -765,6 +813,40 @@ export class WinterLand {
     g.isGrounded = true;
     sfx.jump();
     g.showToast('🚃 Aus dem Minecart ausgestiegen!', 2200);
+  }
+
+  // Smooth auto-zoomed chase camera while riding the minecart so tunnels & turns are crystal clear
+  updateCartCamera(delta) {
+    const g = this.game;
+    const p = this.cart.position;
+    const tan = this.cartTan;
+    const spRatio = Math.min(1, Math.max(0, (this.cartSpeed - 6.5) / 24));
+
+    // Automatically zoom in comfortably behind the cart (closer so tunnel walls never block view)
+    const backDist = 4.6 - spRatio * 0.45;
+    const upHeight = 2.45 - spRatio * 0.15;
+    const desiredCam = new THREE.Vector3(
+      p.x - tan.x * backDist,
+      p.y + upHeight,
+      p.z - tan.z * backDist
+    );
+    const desiredTarget = new THREE.Vector3(
+      p.x + tan.x * 5.5,
+      p.y + 1.55,
+      p.z + tan.z * 5.5
+    );
+
+    const k = Math.min(1, delta * 7.5);
+    g.camera.position.lerp(desiredCam, k);
+    g.controls.target.lerp(desiredTarget, Math.min(1, delta * 9.5));
+    g.camera.lookAt(g.controls.target);
+
+    // Dynamic speed FOV boost (60° -> 76°) for an exciting roller-coaster feel
+    const wantFov = 60 + spRatio * 16;
+    if (Math.abs(g.camera.fov - wantFov) > 0.05) {
+      g.camera.fov += (wantFov - g.camera.fov) * Math.min(1, delta * 5);
+      g.camera.updateProjectionMatrix();
+    }
   }
 
   // ---------- 7. Minable Iron, Copper & Gold ore veins ----------
@@ -1101,21 +1183,53 @@ export class WinterLand {
       this.cartRideTime += delta;
       // The longer you ride, the faster the minecart gets!
       this.cartSpeed = Math.min(34, 6.5 + this.cartRideTime * 1.5);
+      const spRatio = Math.min(1, Math.max(0, (this.cartSpeed - 6.5) / 27.5));
       const distStep = this.cartSpeed * delta;
       this.cartT = (this.cartT + distStep / this.railLength) % 1;
       const { p, tan } = this.positionCartAt(this.cartT);
 
+      // Compute turn curvature for cool roller-coaster banking
+      const nextTan = this.railCurve.getTangentAt((this.cartT + 0.015) % 1).normalize();
+      const crossY = tan.x * nextTan.z - tan.z * nextTan.x;
+      const targetBank = Math.max(-0.34, Math.min(0.34, crossY * (1.8 + spRatio * 2.4)));
+      this.cartBank += (targetBank - this.cartBank) * Math.min(1, delta * 8);
+
+      // Animate cart body tilt, subtle rail bounce, and spinning wheels
+      const bounce = Math.sin(t * (14 + spRatio * 18)) * (0.018 + spRatio * 0.02);
+      if (this.cartBody) {
+        this.cartBody.rotation.z = this.cartBank;
+        this.cartBody.position.y = bounce;
+      }
+      if (this.cartWheels) {
+        const spin = distStep / 0.22;
+        this.cartWheels.forEach(w => { w.rotation.x += spin; });
+      }
+
       // Seat the sister nicely inside the minecart facing forward
-      g.playerGroup.position.set(p.x, FLOOR_Y + 0.42, p.z);
+      g.playerGroup.position.set(p.x, FLOOR_Y + 0.42 + bounce, p.z);
       g.playerGroup.rotation.y = Math.atan2(tan.x, tan.z);
 
-      // Rhythmic rail clack sound that speeds up as you accelerate
+      // Update live speedometer HUD & speed-glow vignette
+      if (this.cartKmhEl) this.cartKmhEl.textContent = `${Math.round(this.cartSpeed * 3.6)} km/h${spRatio > 0.55 ? ' ⚡' : ''}`;
+      if (this.cartBarEl) this.cartBarEl.style.width = `${Math.round(15 + spRatio * 85)}%`;
+      if (this.cartSpeedFx) this.cartSpeedFx.style.opacity = String((spRatio * 0.85).toFixed(2));
+
+      // Rhythmic rail clack sound + flying wheel sparks that intensify with speed
       this.railTickAcc += distStep;
-      if (this.railTickAcc >= 3.2) {
+      if (this.railTickAcc >= 2.8) {
         this.railTickAcc = 0;
         sfx.step('stone');
-        if (this.cartSpeed > 15) {
-          g.fx.burst(new THREE.Vector3(p.x, FLOOR_Y + 0.35, p.z), [new THREE.Color(1.8, 2.2, 2.6)], 4, { speed: 1.5, up: 0.6, size: 0.22, life: 0.35 });
+        if (this.cartSpeed > 10.5) {
+          const sparkCount = this.cartSpeed > 20 ? 10 : 5;
+          const left = new THREE.Vector3(-tan.z, 0, tan.x);
+          [-0.58, 0.58].forEach(side => {
+            g.fx.burst(
+              new THREE.Vector3(p.x + left.x * side, FLOOR_Y + 0.22, p.z + left.z * side),
+              [new THREE.Color(2.6, 2.0, 0.7), new THREE.Color(1.4, 2.4, 2.8)],
+              sparkCount,
+              { speed: 2.2 + spRatio * 2.5, up: 1.2, size: 0.22, life: 0.38, gravity: 3.5 }
+            );
+          });
         }
       }
     }

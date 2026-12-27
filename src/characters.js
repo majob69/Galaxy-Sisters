@@ -418,7 +418,19 @@ export class ChibiRig {
     let lean = 0;
     let legTuck = 0;
 
-    if (state.swimming) {
+    if (state.ridingCart) {
+      // Extra cool roller-coaster minecart ride animation: arms cheering up, leaning into turns!
+      const sp = Math.min(1, Math.max(0, ((state.cartSpeed || 6.5) - 6.5) / 22));
+      armLift = 0.85 + sp * 1.55 + Math.sin(t * (6 + sp * 7)) * (0.12 + sp * 0.16);
+      armSwing = Math.sin(t * (5 + sp * 6)) * (0.18 + sp * 0.25);
+      legTuck = 0.85;
+      legSwing = 0;
+      bob = Math.sin(t * (14 + sp * 16)) * 0.025;
+      lean = -0.1 - sp * 0.14;
+      this.hips.rotation.z = (state.cartBank || 0) * 1.15;
+      this.hips.rotation.y = (state.cartBank || 0) * 0.4;
+      this.head.rotation.z = -(state.cartBank || 0) * 0.55 + Math.sin(t * 7) * 0.05;
+    } else if (state.swimming) {
       const s = t * 5;
       armSwing = Math.sin(s) * 0.9;
       armLift = 1.2 + Math.cos(s) * 0.3;
@@ -507,8 +519,9 @@ export class ChibiRig {
     this.torso.scale.y = 1 + Math.sin(t * 2.2) * 0.012;
     this.head.rotation.z = Math.sin(t * 1.3) * 0.04;
 
-    // Hair trails behind when moving
-    const sway = (state.moving || state.swimming ? 0.25 : 0) + (!state.grounded ? -0.2 : 0);
+    // Hair trails behind strongly in the wind when riding the minecart or moving
+    const cartWind = state.ridingCart ? 0.65 + Math.min(0.6, ((state.cartSpeed || 6.5) - 6.5) / 30) : 0;
+    const sway = cartWind || ((state.moving || state.swimming ? 0.25 : 0) + (!state.grounded ? -0.2 : 0));
     this.hairSway += (sway - this.hairSway) * 0.1;
     if (this.hairBack) this.hairBack.rotation.x = this.hairSway + Math.sin(t * 2) * 0.03;
   }
