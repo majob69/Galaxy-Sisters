@@ -15,6 +15,7 @@ import { ITEMS } from './inventory.js';
 import { findFlatSpot } from './spots.js';
 import { bakeChildren } from './bake.js';
 import { BUILDINGS, buildStructure, buildFurniture, buildScaffold } from './buildings.js';
+import { inSakuraEstate } from './sakuraestate.js';
 
 const STORAGE_KEY = 'gs-house-v1';
 const W = 7;   // inner width (x)
@@ -721,6 +722,7 @@ export class Houses {
   canFurnishHere() {
     const pp = this.game.playerGroup.position;
     if (this.inside && this.inside.own) return true;
+    if (inSakuraEstate(pp.x, pp.z)) return true;
     return Math.hypot(pp.x - this.area.x, pp.z - this.area.z) < 20;
   }
 

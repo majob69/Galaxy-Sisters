@@ -159,6 +159,7 @@ export class WorldMap {
       add(0, 8, '⭐', 'Start');
       add(WINTER_PASS.x, WINTER_PASS.zStart, '❄️', 'Pass zum Schneeland');
       add(-4, 84, '🌸', 'Kirschblüten-Markt');
+      add(-4, 97, '✨', 'Sternenvilla-Viertel');
       add(22, -20, '🏛️', 'Tempel');
       add(-14, -8, '🛖', 'Dorf');
       g.houses.houses.forEach(h => add(h.x, h.z, h.own ? '🏡' : '🏠', h.own ? h.name : ''));
