@@ -505,56 +505,82 @@ export class WinterLand {
       flatShading: true
     });
 
-    // 4.1 Grand Entrance Cavern (22m wide x 26m deep x 11m tall)
-    const caveW = 22;
-    const caveD = 26;
-    const caveH = 11.0;
+    // 4.1 Higher, rounder, natural snow-capped cavern (26m wide x 28m deep x 16m tall)
+    const caveW = 26;
+    const caveD = 28;
+    const caveH = 16.0;
+    const smoothRockMat = new THREE.MeshLambertMaterial({ color: 0x6d7f94, flatShading: false });
+    const smoothDarkRockMat = new THREE.MeshLambertMaterial({ color: 0x4b5c72, flatShading: false });
+    const smoothSnowMat = new THREE.MeshLambertMaterial({ color: 0xf6fbff, flatShading: false });
 
-    const archCount = 10;
+    const archCount = 12;
     for (let i = 0; i < archCount; i++) {
-      const zOff = (caveD / 2) - i * (caveD / (archCount - 1)); // +13 (entrance) .. -13 (back)
-      const archR = caveW / 2;
-      const segments = 13;
+      const tDepth = i / (archCount - 1);
+      const zOff = (caveD / 2) - tDepth * caveD; // +14 (entrance) .. -14 (back)
+      // Gentle natural tapering & rounding from mouth into the deep hall
+      const archR = (caveW / 2) * (1 - 0.08 * Math.sin(tDepth * Math.PI));
+      const archH = caveH * (1 - 0.06 * tDepth);
+      const segments = 15;
       for (let s = 0; s <= segments; s++) {
         const ang = (s / segments) * Math.PI;
         const bx = Math.cos(ang) * archR;
-        const byOff = Math.sin(ang) * caveH;
-        // Keep opening on east side for returning shaft 6 (around zOff -10..0, right side s <= 2)
-        if (s <= 2 && zOff < 1 && zOff > -12) continue;
+        const byOff = Math.sin(ang) * archH;
+        // Keep opening on east side for returning shaft 6 (lower & upper levels)
+        if (s <= 3 && zOff < 2 && zOff > -13) continue;
+        // Rounded organic boulder shell instead of jagged blocks
+        const rad = 3.2 + Math.sin(i * 1.3 + s * 0.7) * 0.45;
         const block = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(3.0 + (i === 0 ? 0.5 : 0), 0),
-          s > 2 && s < segments - 2 ? rockMat : darkRockMat
+          new THREE.SphereGeometry(rad, 10, 8),
+          s > 2 && s < segments - 2 ? smoothRockMat : smoothDarkRockMat
         );
         block.position.set(cx + bx, by + byOff, cz + zOff);
-        block.scale.set(1.1, 0.95, 1.35);
-        block.rotation.set(this.rng(), this.rng(), this.rng());
+        block.scale.set(1.15, 0.95, 1.3);
         this.staticGroup.add(block);
       }
     }
 
-    // Snowy mound resting right on top of the cave entrance (the huge extra snow mountain was removed)
-    const roofMound = new THREE.Mesh(
-      new THREE.SphereGeometry(20, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      snowMat
-    );
-    roofMound.scale.set(1.15, 0.72, 1.35);
-    roofMound.position.set(cx, by + 6.5, cz - 2);
-    this.staticGroup.add(roofMound);
+    // Natural, softly rounded snow blanket draped organically over the cave roof & slopes
+    [
+      { x: 0, y: 12.6, z: 0, rx: 16.5, ry: 5.8, rz: 16.5 },
+      { x: -6.5, y: 9.8, z: 2.5, rx: 11.0, ry: 4.5, rz: 12.5 },
+      { x: 6.5, y: 9.8, z: 2.5, rx: 11.0, ry: 4.5, rz: 12.5 },
+      { x: 0, y: 11.2, z: -8.0, rx: 15.5, ry: 5.2, rz: 12.0 }
+    ].forEach(d => {
+      const cap = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        smoothSnowMat
+      );
+      cap.scale.set(d.rx, d.ry, d.rz);
+      cap.position.set(cx + d.x, by + d.y, cz + d.z);
+      cap.receiveShadow = true;
+      this.staticGroup.add(cap);
+    });
 
-    // Hanging icicles along the grand cave mouth
-    for (let i = 0; i < 15; i++) {
-      const ang = 0.2 + (i / 14) * (Math.PI - 0.4);
-      const ix = cx + Math.cos(ang) * (caveW / 2 - 1.2);
-      const iy = by + Math.sin(ang) * (caveH - 1.4);
-      const len = 1.3 + this.rng() * 1.8;
-      const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.25, len, 5), icicleMat);
+    // Soft natural snowdrifts flanking both sides of the cave mouth
+    [-1, 1].forEach(side => {
+      const drift = new THREE.Mesh(
+        new THREE.SphereGeometry(5.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        smoothSnowMat
+      );
+      drift.scale.set(1.25, 0.55, 1.5);
+      drift.position.set(cx + side * (caveW / 2 + 1.8), by - 0.1, cz + caveD / 2 + 1.2);
+      this.staticGroup.add(drift);
+    });
+
+    // Hanging icicles along the grand rounded cave mouth
+    for (let i = 0; i < 17; i++) {
+      const ang = 0.22 + (i / 16) * (Math.PI - 0.44);
+      const ix = cx + Math.cos(ang) * (caveW / 2 - 1.4);
+      const iy = by + Math.sin(ang) * (caveH - 1.6);
+      const len = 1.4 + this.rng() * 2.1;
+      const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.26, len, 6), icicleMat);
       icicle.rotation.x = Math.PI;
-      icicle.position.set(ix, iy - len / 2, cz + caveD / 2 + 1.0);
+      icicle.position.set(ix, iy - len / 2, cz + caveD / 2 + 1.2);
       this.staticGroup.add(icicle);
     }
 
     // Grand cavern floor
-    const cavernFloor = new THREE.Mesh(new THREE.PlaneGeometry(caveW + 4, caveD + 4), floorMat);
+    const cavernFloor = new THREE.Mesh(new THREE.PlaneGeometry(caveW + 6, caveD + 6), floorMat);
     cavernFloor.rotation.x = -Math.PI / 2;
     cavernFloor.position.set(cx, by + 0.04, cz);
     cavernFloor.receiveShadow = true;
@@ -566,31 +592,31 @@ export class WinterLand {
       transparent: true,
       depthWrite: false
     }));
-    caveSign.scale.set(4.8, 1.1, 1);
-    caveSign.position.set(cx, by + 9.2, cz + caveD / 2 + 1.5);
+    caveSign.scale.set(5.4, 1.2, 1);
+    caveSign.position.set(cx, by + 13.8, cz + caveD / 2 + 2.2);
     g.scene.add(caveSign);
 
-    // Blue crystal glow inside the entrance cavern
-    const cavernLight = new THREE.PointLight(0x88e0ff, 2.2, 34);
-    cavernLight.position.set(cx, by + 6.5, cz);
+    // Soft blue crystal lights illuminating both lower & upper levels of the cavern
+    const cavernLight = new THREE.PointLight(0x88e0ff, 2.4, 40);
+    cavernLight.position.set(cx, by + 10.5, cz);
     g.scene.add(cavernLight);
 
-    // 4.2 Six interconnected abandoned mine shafts (timbered tunnels with lanterns & crates)
+    // 4.2 Interconnected abandoned mine shafts (taller ceilings on the upper-level shafts for the 2nd floor!)
     const shafts = [
       // Main North Shaft from cavern to North Junction
-      { ax: cx, az: cz - 10, bx: cx, bz: cz - 42, w: 8.0, h: 6.2 },
+      { ax: cx, az: cz - 12, bx: cx, bz: cz - 42, w: 8.2, h: 6.8 },
       // West Shaft (Copper gallery)
-      { ax: cx, az: cz - 42, bx: cx - 30, bz: cz - 42, w: 7.5, h: 5.8 },
+      { ax: cx, az: cz - 42, bx: cx - 32, bz: cz - 42, w: 7.8, h: 6.4 },
       // Deep Northwest Shaft (Iron gallery)
-      { ax: cx - 30, az: cz - 42, bx: cx - 30, bz: cz - 72, w: 7.5, h: 5.8 },
-      // Deep North Gold Shaft (Gold gallery)
-      { ax: cx - 30, az: cz - 72, bx: cx + 30, bz: cz - 72, w: 7.8, h: 6.0 },
-      // East Shaft (Crystal & Gold return gallery)
-      { ax: cx + 30, az: cz - 72, bx: cx + 30, bz: cz - 36, w: 7.5, h: 5.8 },
-      // Southeast Return Shaft back into the grand cavern
-      { ax: cx + 30, az: cz - 36, bx: cx + 10, bz: cz - 6, w: 7.6, h: 5.8 },
+      { ax: cx - 32, az: cz - 42, bx: cx - 32, bz: cz - 76, w: 7.8, h: 6.8 },
+      // Deep North Gold Shaft (tall ceiling for 2nd-floor climb!)
+      { ax: cx - 32, az: cz - 76, bx: cx + 34, bz: cz - 76, w: 8.4, h: 13.5 },
+      // East Shaft (tall 2nd-floor gallery!)
+      { ax: cx + 34, az: cz - 76, bx: cx + 34, bz: cz - 34, w: 8.2, h: 13.5 },
+      // Southeast Return Shaft back into the grand cavern (tall for upper bridge!)
+      { ax: cx + 34, az: cz - 34, bx: cx + 11, bz: cz - 6, w: 8.2, h: 13.5 },
       // Extra abandoned cross-tunnel connecting North Junction to East Shaft
-      { ax: cx, az: cz - 42, bx: cx + 30, bz: cz - 42, w: 6.8, h: 5.4 }
+      { ax: cx, az: cz - 42, bx: cx + 34, bz: cz - 42, w: 7.2, h: 6.0 }
     ];
 
     const addTimberFrame = (x, z, rotY, w, h, withLantern) => {
@@ -773,32 +799,37 @@ export class WinterLand {
     const cz = WINTER_CAVE.z;
     const ry = FLOOR_Y + 0.08;
 
-    // Closed spline connecting entrance cavern + all 6 mine shafts
+    // Closed 3D spline: 1st floor through the shafts -> climb ramp -> 2nd floor upper gallery & high cavern bridge -> thrilling drop back down!
+    const uy = FLOOR_Y + 8.0; // 2nd floor elevation!
     const pts = [
-      new THREE.Vector3(cx, ry, cz + 6),        // Station right inside cave entrance
-      new THREE.Vector3(cx, ry, cz - 14),       // Entering Main North Shaft
-      new THREE.Vector3(cx, ry, cz - 38),       // Approaching North Junction
-      new THREE.Vector3(cx - 6, ry, cz - 42),   // Turning into West Shaft
-      new THREE.Vector3(cx - 26, ry, cz - 42),  // West Shaft (Copper)
-      new THREE.Vector3(cx - 30, ry, cz - 48),  // Turning into Northwest Shaft
-      new THREE.Vector3(cx - 30, ry, cz - 68),  // Deep Northwest Shaft (Iron)
-      new THREE.Vector3(cx - 24, ry, cz - 72),  // Turning into Deep Gold Shaft
-      new THREE.Vector3(cx, ry, cz - 72),       // Center of Deep Gold Shaft
-      new THREE.Vector3(cx + 24, ry, cz - 72),  // East end of Gold Shaft
-      new THREE.Vector3(cx + 30, ry, cz - 66),  // Turning into East Shaft
-      new THREE.Vector3(cx + 30, ry, cz - 40),  // East Shaft
-      new THREE.Vector3(cx + 25, ry, cz - 28),  // Turning into Return Shaft
-      new THREE.Vector3(cx + 12, ry, cz - 8),   // Re-entering Grand Cavern
-      new THREE.Vector3(cx + 5, ry, cz + 4)     // Curving back to station
+      new THREE.Vector3(cx, ry, cz + 8),                  // Station right inside cave entrance (1st floor)
+      new THREE.Vector3(cx, ry, cz - 14),                 // Entering Main North Shaft
+      new THREE.Vector3(cx, ry, cz - 38),                 // Approaching North Junction
+      new THREE.Vector3(cx - 8, ry, cz - 42),             // Turning into West Shaft
+      new THREE.Vector3(cx - 28, ry, cz - 42),            // West Shaft (Copper)
+      new THREE.Vector3(cx - 32, ry, cz - 50),            // Turning into Northwest Shaft
+      new THREE.Vector3(cx - 32, ry, cz - 72),            // Deep Northwest Shaft (Iron)
+      new THREE.Vector3(cx - 22, ry + 1.2, cz - 76),      // Starting climb into Deep Gold Shaft
+      new THREE.Vector3(cx - 4, ry + 4.4, cz - 76),       // Climbing higher along the Gold Shaft
+      new THREE.Vector3(cx + 16, uy - 0.6, cz - 76),      // Reaching the 2nd floor!
+      new THREE.Vector3(cx + 32, uy, cz - 72),            // 2nd Floor Northeast curve
+      new THREE.Vector3(cx + 34, uy, cz - 52),            // 2nd Floor East Gallery (high above!)
+      new THREE.Vector3(cx + 32, uy, cz - 34),            // 2nd Floor Southeast turn
+      new THREE.Vector3(cx + 22, uy - 0.4, cz - 20),      // High Return Trestle entering Cavern
+      new THREE.Vector3(cx + 9, uy - 0.8, cz - 6),        // High Sky-Bridge crossing the grand cavern (2nd floor!)
+      new THREE.Vector3(cx - 6, ry + 5.2, cz - 3),        // Sweeping roller-coaster drop inside the cavern
+      new THREE.Vector3(cx - 9, ry + 2.0, cz + 4),        // Diving down past the cave entrance
+      new THREE.Vector3(cx - 5, ry + 0.3, cz + 9)         // Leveling back out into the station
     ];
 
-    this.railCurve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.35);
+    this.railCurve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.38);
     this.railLength = this.railCurve.getLength();
 
     const tieMat = new THREE.MeshLambertMaterial({ color: 0x6b4528, flatShading: true });
+    const trestleMat = new THREE.MeshLambertMaterial({ color: 0x5c3c22, flatShading: true });
     const railMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1, emissive: 0x1e293b, emissiveIntensity: 0.3 });
 
-    const tieCount = Math.floor(this.railLength / 1.25);
+    const tieCount = Math.floor(this.railLength / 1.35);
     const up = new THREE.Vector3(0, 1, 0);
     const left = new THREE.Vector3();
 
@@ -807,22 +838,40 @@ export class WinterLand {
       const p = this.railCurve.getPointAt(u);
       const tan = this.railCurve.getTangentAt(u).normalize();
       const yaw = Math.atan2(tan.x, tan.z);
+      const pitch = -Math.asin(Math.max(-0.85, Math.min(0.85, tan.y)));
 
-      // Wooden sleeper / tie
-      const tie = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 0.24), tieMat);
-      tie.position.set(p.x, ry, p.z);
-      tie.rotation.y = yaw;
+      // Wooden sleeper / tie aligned to 3D slope
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.26), tieMat);
+      tie.position.set(p.x, p.y, p.z);
+      tie.rotation.order = 'YXZ';
+      tie.rotation.set(pitch, yaw, 0);
       this.staticGroup.add(tie);
 
-      // Left & right steel rail segments
+      // Left & right steel rail segments aligned to 3D slope
       left.crossVectors(up, tan).normalize();
-      const segLen = (this.railLength / tieCount) + 0.08;
+      const segLen = (this.railLength / tieCount) + 0.12;
       [-0.56, 0.56].forEach(side => {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, segLen), railMat);
-        rail.position.set(p.x + left.x * side, ry + 0.08, p.z + left.z * side);
-        rail.rotation.y = yaw;
+        rail.position.set(p.x + left.x * side, p.y + 0.08, p.z + left.z * side);
+        rail.rotation.order = 'YXZ';
+        rail.rotation.set(pitch, yaw, 0);
         this.staticGroup.add(rail);
       });
+
+      // Wooden trestle support pillars underneath the elevated 2nd-floor track!
+      const elev = p.y - FLOOR_Y;
+      if (elev > 0.65 && i % 4 === 0) {
+        const h = elev;
+        [-0.75, 0.75].forEach(side => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, h, 0.28), trestleMat);
+          post.position.set(p.x + left.x * side, FLOOR_Y + h / 2, p.z + left.z * side);
+          this.staticGroup.add(post);
+        });
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.24, 0.28), trestleMat);
+        cross.position.set(p.x, p.y - 0.16, p.z);
+        cross.rotation.y = yaw;
+        this.staticGroup.add(cross);
+      }
     }
 
     // Build the Minecart mesh (inner body tilts into turns, wheels spin!)
@@ -897,8 +946,11 @@ export class WinterLand {
     const t = ((u % 1) + 1) % 1;
     const p = this.railCurve.getPointAt(t);
     const tan = this.railCurve.getTangentAt(t).normalize();
-    this.cart.position.set(p.x, FLOOR_Y + 0.14, p.z);
-    this.cart.rotation.y = Math.atan2(tan.x, tan.z);
+    const yaw = Math.atan2(tan.x, tan.z);
+    const pitch = -Math.asin(Math.max(-0.85, Math.min(0.85, tan.y)));
+    this.cart.position.set(p.x, p.y + 0.06, p.z);
+    this.cart.rotation.order = 'YXZ';
+    this.cart.rotation.set(pitch, yaw, 0);
     this.cartTan.copy(tan);
     return { p, tan };
   }
@@ -937,13 +989,14 @@ export class WinterLand {
       this.cartSpeedFx.classList.remove('active');
       this.cartSpeedFx.style.opacity = '0';
     }
-    // Place player safely right beside the minecart
+    // Place player safely right beside the minecart (or gently drop if exiting on the 2nd floor)
     const side = new THREE.Vector3(Math.cos(this.cart.rotation.y), 0, -Math.sin(this.cart.rotation.y));
     const px = this.cart.position.x + side.x * 1.65;
     const pz = this.cart.position.z + side.z * 1.65;
-    g.playerGroup.position.set(px, FLOOR_Y, pz);
+    const py = Math.max(FLOOR_Y, this.cart.position.y);
+    g.playerGroup.position.set(px, py, pz);
     g.playerVelY = 0;
-    g.isGrounded = true;
+    g.isGrounded = py <= FLOOR_Y + 0.2;
     sfx.jump();
     g.showToast('🚃 Aus dem Minecart ausgestiegen!', 2200);
   }
@@ -955,17 +1008,17 @@ export class WinterLand {
     const tan = this.cartTan;
     const spRatio = Math.min(1, Math.max(0, (this.cartSpeed - 6.5) / 24));
 
-    // Automatically zoom in comfortably behind the cart (closer so tunnel walls never block view)
+    // Automatically zoom in comfortably behind the cart (follows 3D slope up to 2nd floor & down!)
     const backDist = 4.6 - spRatio * 0.45;
     const upHeight = 2.45 - spRatio * 0.15;
     const desiredCam = new THREE.Vector3(
       p.x - tan.x * backDist,
-      p.y + upHeight,
+      p.y + upHeight - tan.y * 1.2,
       p.z - tan.z * backDist
     );
     const desiredTarget = new THREE.Vector3(
       p.x + tan.x * 5.5,
-      p.y + 1.55,
+      p.y + 1.5 + tan.y * 3.2,
       p.z + tan.z * 5.5
     );
 
@@ -1338,8 +1391,8 @@ export class WinterLand {
         this.cartWheels.forEach(w => { w.rotation.x += spin; });
       }
 
-      // Seat the sister nicely inside the minecart facing forward
-      g.playerGroup.position.set(p.x, FLOOR_Y + 0.42 + bounce, p.z);
+      // Seat the sister nicely inside the minecart facing forward (follows 3D height up to 2nd floor!)
+      g.playerGroup.position.set(p.x, p.y + 0.34 + bounce, p.z);
       g.playerGroup.rotation.y = Math.atan2(tan.x, tan.z);
 
       // Update live speedometer HUD & speed-glow vignette
@@ -1357,7 +1410,7 @@ export class WinterLand {
           const left = new THREE.Vector3(-tan.z, 0, tan.x);
           [-0.58, 0.58].forEach(side => {
             g.fx.burst(
-              new THREE.Vector3(p.x + left.x * side, FLOOR_Y + 0.22, p.z + left.z * side),
+              new THREE.Vector3(p.x + left.x * side, p.y + 0.12, p.z + left.z * side),
               [new THREE.Color(2.6, 2.0, 0.7), new THREE.Color(1.4, 2.4, 2.8)],
               sparkCount,
               { speed: 2.2 + spRatio * 2.5, up: 1.2, size: 0.22, life: 0.38, gravity: 3.5 }
