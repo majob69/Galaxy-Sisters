@@ -186,8 +186,75 @@ export class TutorialIsland {
     this.darkGuideHalo = black.halo;
   }
 
-  // Friendly German twin-voice narration: Nova (brighter pitch) & Nyx (deeper pitch) take turns explaining!
-  speak(lines) {
+  // Natural German twin-voice narration + optional user-recorded voice clips (Nova & Nyx)!
+  pickNaturalGermanVoice() {
+    if (typeof window === 'undefined' || !window.speechSynthesis || !window.speechSynthesis.getVoices) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const de = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('de'));
+    if (!de.length) return null;
+    // Prefer natural/neural/Google/Online voices over robotic legacy ones
+    return (
+      de.find(v => /natural|online|google|katja|amala|hedda/i.test(v.name)) ||
+      de[0]
+    );
+  }
+
+  playRecordedClip(key) {
+    try {
+      const dataUrl = localStorage.getItem(`gs-tut-voice-${key}`);
+      if (!dataUrl) return false;
+      if (this._curAudio) { this._curAudio.pause(); this._curAudio = null; }
+      const audio = new Audio(dataUrl);
+      this._curAudio = audio;
+      this.guideTalkTimer = 8;
+      this.activeSpeaker = 'both';
+      audio.onended = () => { this.guideTalkTimer = 0; };
+      audio.play().catch(() => {});
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async toggleRecordVoice(key, btn) {
+    if (this._recorder && this._recorder.state === 'recording') {
+      this._recorder.stop();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      this.game.showToast('🎙️ Mikrofon ist in diesem Browser leider nicht verfügbar.', 3500);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      const chunks = [];
+      this._recorder = rec;
+      rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          try {
+            localStorage.setItem(`gs-tut-voice-${key}`, reader.result);
+            this.game.showToast('🎙️ Deine Aufnahme wurde gespeichert! Drücke F bei Nova oder Nyx zum Anhören.', 4000);
+            this.playRecordedClip(key);
+          } catch (err) {
+            this.game.showToast('⚠️ Aufnahme war zu lang für den Browser-Speicher.', 3500);
+          }
+        };
+        reader.readAsDataURL(blob);
+        if (btn) btn.textContent = '🎙️ Stimme aufnehmen';
+      };
+      rec.start();
+      if (btn) btn.textContent = '⏹️ Aufnahme stoppen';
+      this.game.showToast('🎙️ Aufnahme läuft … sprich jetzt für Nova & Nyx und klicke dann auf Stoppen!', 5000);
+    } catch (err) {
+      this.game.showToast('🎙️ Mikrofon-Zugriff wurde nicht erlaubt.', 3500);
+    }
+  }
+
+  speak(lines, clipKey = null) {
+    if (clipKey && this.playRecordedClip(clipKey)) return;
     const list = Array.isArray(lines) ? lines : [{ who: 'both', text: String(lines) }];
     const totalChars = list.reduce((acc, item) => acc + item.text.length, 0);
     this.guideTalkTimer = Math.max(2.5, Math.min(22, totalChars * 0.068));
@@ -195,13 +262,12 @@ export class TutorialIsland {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
-      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      const deVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('de'));
+      const deVoice = this.pickNaturalGermanVoice();
       list.forEach(({ who, text }) => {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = 'de-DE';
-        u.rate = 1.03;
-        u.pitch = who === 'nyx' ? 0.9 : 1.18;
+        u.rate = 0.98;
+        u.pitch = who === 'nyx' ? 0.96 : 1.07; // softer, more natural human pitch range
         if (deVoice) u.voice = deVoice;
         u.onstart = () => { this.activeSpeaker = who || 'both'; };
         u.onend = () => { this.activeSpeaker = 'both'; };
@@ -212,6 +278,7 @@ export class TutorialIsland {
 
   stopSpeech() {
     this.activeSpeaker = 'both';
+    if (this._curAudio) { try { this._curAudio.pause(); } catch (e) { /* ignore */ } this._curAudio = null; }
     try { if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
   }
 
@@ -223,7 +290,7 @@ export class TutorialIsland {
       { who: 'nyx', text: 'Danach triffst du im Schneeland auf Glaciel, den großen Eisgolem – zerschlage zuerst seine drei Frostkristalle!' },
       { who: 'nova', text: 'Im leuchtenden Zauberwald erwartet dich Morvanta, die mit ihrem Sternenkristall das Portal öffnet.' },
       { who: 'nyx', text: 'Und ganz am Ende wartet im prächtigen Sternenschloss das große Finale gegen Umbra, die Sternenfresserin!' }
-    ]);
+    ], 'bosses');
     this.game.showToast('🤍🖤 Nova & Nyx erklären dir gemeinsam alle 4 Bosse: Vortox → Glaciel → Morvanta → Umbra!', 7500);
   }
 
@@ -434,6 +501,7 @@ export class TutorialIsland {
       '<div class="boss-subtitle" id="tut-desc" style="font-size:0.95rem; margin-top:4px;"></div>' +
       '<div style="margin-top:8px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">' +
       '<button id="btn-tut-bosses" class="sister-btn clickable" type="button" style="font-size:0.8rem; padding:5px 12px;">📖 Bosse erklären</button>' +
+      '<button id="btn-tut-record" class="sister-btn clickable" type="button" style="font-size:0.8rem; padding:5px 12px;" title="Nimm deine eigene Stimme für Nova & Nyx auf">🎙️ Stimme aufnehmen</button>' +
       '<button id="btn-tut-exit" class="sister-btn clickable" type="button" style="font-size:0.8rem; padding:5px 12px;">🚀 Tutorial beenden &amp; ins Spiel</button>' +
       '</div>';
     (document.getElementById('ui-overlay') || document.body).appendChild(bar);
@@ -442,6 +510,8 @@ export class TutorialIsland {
     this.descEl = bar.querySelector('#tut-desc');
     const bossBtn = bar.querySelector('#btn-tut-bosses');
     if (bossBtn) bossBtn.addEventListener('click', () => { this.explainBosses(); bossBtn.blur(); });
+    const recBtn = bar.querySelector('#btn-tut-record');
+    if (recBtn) recBtn.addEventListener('click', () => { this.toggleRecordVoice('bosses', recBtn); recBtn.blur(); });
     const exitBtn = bar.querySelector('#btn-tut-exit');
     if (exitBtn) exitBtn.addEventListener('click', () => { this.exitToGame(); exitBtn.blur(); });
   }

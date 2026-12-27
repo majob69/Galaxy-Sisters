@@ -209,34 +209,19 @@
       <!-- Touch: opens / closes the quest & settings panel -->
       <button id="btn-menu" class="menu-toggle clickable" type="button" aria-label="Quests & Einstellungen">📜</button>
 
-      <!-- Quest / Guide Panel -->
-      <div class="quest-panel clickable">
-        <div class="quest-title">✨ Galaxy Quest: Himmelsberg</div>
-        <div class="quest-item">🏔️ <b>Obby:</b> Klettere über schwebende Felsen</div>
-        <div class="quest-item">🛖 <b>Dorf & Tempel:</b> Erkunde die Wiese & Schrein</div>
-        <div class="quest-sub">🌊 Fluss- & Nacht-Quests</div>
-        <div id="quest-list" class="quest-list"></div>
-        <div class="quest-item">👾 <b>Bosskampf:</b> Besiege Vortox in der Arena!</div>
-        <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
-          <button class="sister-btn clickable" id="btn-boss2" style="font-size:0.75rem; padding: 4px 10px;">🦋 Boss 2 Info</button>
-          <button class="sister-btn clickable" id="btn-sound" style="font-size:0.75rem; padding: 4px 10px;">🔊 Audio: An</button>
-          <button class="sister-btn clickable" id="btn-graphics" style="font-size:0.75rem; padding: 4px 10px;">✨ Grafik: Hoch</button>
-          <button class="sister-btn clickable" id="btn-save-slots-ingame" style="font-size:0.75rem; padding: 4px 10px;" title="Bis zu 4 Spielstände speichern & laden">💾 Spielstände (4)</button>
-          <button class="sister-btn clickable" id="btn-save-export" style="font-size:0.75rem; padding: 4px 10px;" title="Spielstand als Datei speichern">💾 Sichern</button>
-          <button class="sister-btn clickable" id="btn-save-import" style="font-size:0.75rem; padding: 4px 10px;" title="Spielstand aus Datei laden">📂 Laden</button>
-          <button class="sister-btn clickable" id="btn-save-reset" style="font-size:0.75rem; padding: 4px 10px;" title="Alles zurücksetzen">🗑️ Neues Spiel</button>
-          <input type="file" id="save-file" accept=".json,application/json" hidden>
-          <button class="sister-btn clickable" id="btn-album" style="font-size:0.75rem; padding: 4px 10px;">📖 Sammelalbum</button>
-          <button class="sister-btn clickable" id="btn-camfollow" style="font-size:0.75rem; padding: 4px 10px;" title="Kamera schwenkt beim Laufen hinter die Figur">🎥 Kamera: folgt</button>
-          <button class="sister-btn clickable" id="btn-music" style="font-size:0.75rem; padding: 4px 10px;" title="Tages-Lied wählen">🎵 Lied</button>
-          <button class="sister-btn clickable" id="btn-wardrobe" style="font-size:0.75rem; padding: 4px 10px;" title="Outfits schaltest du mit Quests frei">👗 Outfit: Standard</button>
-          <button class="sister-btn clickable" id="btn-daytime" style="font-size:0.75rem; padding: 4px 10px;" title="Zur nächsten Tageszeit springen">☀️ Tag ⏩</button>
-          <button class="sister-btn clickable touch-only" id="btn-fullscreen" style="font-size:0.75rem; padding: 4px 10px;">⛶ Vollbild</button>
-          <button class="sister-btn clickable" id="btn-toggle-help" style="font-size:0.75rem; padding: 4px 10px;">⌨️ Steuerung</button>
+      <!-- Clean Quick-Action HUD Panel (4 compact buttons) -->
+      <div class="quest-panel clickable" style="min-width: auto; max-width: 290px; padding: 10px 12px;">
+        <div id="quest-list" class="quest-list" style="display:none;"></div>
+        <input type="file" id="save-file" accept=".json,application/json" hidden>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 7px;">
+          <button class="sister-btn clickable" id="btn-reload-boss" style="font-size:0.78rem; padding: 6px 10px;" title="Aktuellen Bosskampf neu starten">🔄 Bosskampf neu</button>
+          <button class="sister-btn clickable" id="btn-wardrobe" style="font-size:0.78rem; padding: 6px 10px;" title="Outfits wechseln">👗 Outfit</button>
+          <button class="sister-btn clickable" id="btn-daytime" style="font-size:0.78rem; padding: 6px 10px;" title="Zur nächsten Tageszeit springen">☀️ Tag ⏩</button>
+          <button class="sister-btn clickable" id="btn-main-menu" style="font-size:0.78rem; padding: 6px 10px;" title="Zurück zum Hauptmenü (Einstellungen, Spielstände & Tutorial)">🏠 Hauptmenü</button>
         </div>
 
-        <!-- Controls Popup directly underneath Quest Panel -->
-        <div id="controls-popup" class="controls-popup">
+        <!-- Controls Popup (toggled with H) -->
+        <div id="controls-popup" class="controls-popup hidden">
           <div class="controls-popup-header">
             <span class="controls-popup-title">⌨️ Tastatur-Steuerung</span>
             <button id="btn-close-controls" class="btn-ctrl-close clickable" type="button" title="Schließen">✕</button>

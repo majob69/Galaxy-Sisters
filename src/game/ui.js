@@ -207,6 +207,56 @@ export const uiMethods = {
       });
     }
 
+    const reloadBossBtn = document.getElementById('btn-reload-boss');
+    if (reloadBossBtn) {
+      reloadBossBtn.addEventListener('click', () => {
+        if (this.castle && this.castle.inCastle) {
+          this.castle.reloadBossFight();
+        } else if (this.forest && this.forest.inForest && this.morvanta) {
+          this.morvanta.d.alive = true;
+          this.morvanta.d.awake = false;
+          this.morvanta.d.hp = this.morvanta.d.maxHp;
+          this.morvanta.d.st = 'sleep';
+          this.morvanta.d.timer = 0;
+          this.morvanta.defeatCutscene = null;
+          if (this.morvanta.group) this.morvanta.group.visible = true;
+          this.showToast('🔄 Morvanta-Bosskampf neu geladen!', 3000);
+        } else if (this.glaciel && this.playerGroup.position.z < -110) {
+          this.glaciel.d.alive = true;
+          this.glaciel.d.awake = false;
+          this.glaciel.d.hp = this.glaciel.d.maxHp;
+          this.glaciel.d.st = 'sleep';
+          this.glaciel.d.timer = 0;
+          if (this.glaciel.group) this.glaciel.group.visible = true;
+          this.showToast('🔄 Glaciel-Bosskampf neu geladen!', 3000);
+        } else if (this.bossData) {
+          this.bossData.alive = true;
+          this.bossData.hp = this.bossData.maxHp;
+          this.bossData.state = 'idle';
+          this.bossData.timer = 0;
+          if (this.bossGroup) this.bossGroup.visible = true;
+          this.showToast('🔄 Vortox-Bosskampf neu geladen!', 3000);
+        }
+        reloadBossBtn.blur();
+      });
+    }
+
+    const mainMenuBtn = document.getElementById('btn-main-menu');
+    if (mainMenuBtn) {
+      mainMenuBtn.addEventListener('click', () => {
+        if (this.saveGame) this.saveGame.save();
+        if (this.tutorial && this.tutorial.active) {
+          this.tutorial.stopSpeech();
+          this.tutorial.active = false;
+          this.tutorial.root.visible = false;
+          if (this.tutorial.banner) this.tutorial.banner.classList.remove('visible');
+        }
+        const intro = document.getElementById('intro-screen');
+        if (intro) intro.classList.remove('hidden');
+        mainMenuBtn.blur();
+      });
+    }
+
     const daytimeBtn = document.getElementById('btn-daytime');
     if (daytimeBtn) {
       daytimeBtn.addEventListener('click', () => {
