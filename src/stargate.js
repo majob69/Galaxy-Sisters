@@ -51,9 +51,9 @@ export class StarGate {
     game.scene.add(this.group);
   }
 
-  // A flat, dry, empty patch of meadow (same result for every player: the world is seeded)
+  // A flat, dry, empty patch of meadow in the east (well away from the snow-biome bridge)
   findSpot() {
-    const spot = findFlatSpot(this.game, { target: { x: 50, z: -8 }, radius: 14 });
+    const spot = findFlatSpot(this.game, { target: { x: 48, z: -6 }, radius: 14, pull: 0.25 });
     return { x: spot.x, z: spot.z - 4, score: spot.score };
   }
 

@@ -12,6 +12,8 @@ export const LANDMARKS = [
   { x: 34, z: 32, r: 26 },     // snow biome
   { x: -4.5, z: 0.5, r: 9 },   // pond
   { x: -2, z: 44, r: 11 },     // south lake
+  { x: -24, z: -68, r: 24 },   // snow-biome bridge approach (keep clear!)
+  { x: -24, z: -48, r: 18 },   // snow-biome bridge corridor
   // slime packs (see spawnMinorSlimes)
   { x: 10, z: -2, r: 8 },
   { x: -32, z: -30, r: 6 },

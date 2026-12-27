@@ -271,22 +271,23 @@ export function baseHeight(x, z) {
     }
   }
 
-  // Giant Sakura (Cherry Blossom) Mountain in the far south (x = -4, z = 84), towering above all other peaks!
-  // Features a big flat summit plateau (r <= 21) with plenty of room for 6 detailed market shops.
+  // Sakura (Cherry Blossom) Mountain in the south (x = -4, z = 84):
+  // Moderately elevated and gentler to climb, with a wide, 100% flat summit plateau (r <= 20.5)
+  // so the pink-cobblestone market plaza sits completely level with flat ground all around it.
   const sx = x - (-4);
   const sz = z - 84;
   const sd = Math.hypot(sx, sz);
-  if (sd < 54) {
-    const rise = 1 - smoothstep(20.5, 52, sd);
-    const summit = Math.pow(rise, 1.35) * 52;
-    const sakuraH = summit + fbm(x * 0.045, z * 0.045, 2) * 1.1 * smoothstep(20, 30, sd);
+  if (sd < 46) {
+    const rise = 1 - smoothstep(20.5, 44, sd);
+    const summit = Math.pow(rise, 1.35) * 14.0;
+    const sakuraH = summit + fbm(x * 0.045, z * 0.045, 2) * 0.5 * smoothstep(21, 32, sd);
     mountains = Math.max(mountains, sakuraH);
   }
 
   const baseH = (hill + mountains) * flatFactor;
-  if (sd < 23.5) {
-    const flatPlateau = 1 - smoothstep(19.5, 23.5, sd);
-    return baseH * (1 - flatPlateau) + 52.0 * flatPlateau;
+  if (sd < 25.0) {
+    const flatPlateau = 1 - smoothstep(20.5, 25.0, sd);
+    return baseH * (1 - flatPlateau) + 14.0 * flatPlateau;
   }
   return baseH;
 }

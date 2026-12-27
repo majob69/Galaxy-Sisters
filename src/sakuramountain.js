@@ -49,17 +49,17 @@ export class SakuraMountain {
     game.scene.add(bakeStaticGroup(this.staticGroup));
   }
 
-  // ---------- 1. White-and-Pink Suspension Bridge leading up the mountain ----------
+  // ---------- 1. White-and-Pink Suspension Bridge starting on dry land and leading right onto the plaza ----------
   buildWhitePinkSuspensionBridge() {
     const g = this.game;
     const bx = SAKURA_MOUNTAIN.x; // -4
-    const z0 = 42.5; // Starts right beside the southern lake
-    const z1 = 64.5; // Reaches the edge of the huge flat summit market plateau!
+    const z0 = 54.2; // Starts solidly on dry land south of the lake (lake shore ends at z=52.3)
+    const z1 = 67.4; // Connects seamlessly to the northern edge of the pink-cobblestone market plaza!
     const y0 = g.getTerrainHeight(bx, z0);
-    const y1 = g.getTerrainHeight(bx, z1);
+    const y1 = g.getTerrainHeight(bx, z1) + 0.08;
     const len = z1 - z0;
     const halfW = 2.6;
-    const arch = 1.6;
+    const arch = 0.85;
 
     const whiteWood = new THREE.MeshLambertMaterial({ color: 0xfff7fb, flatShading: true });
     const pinkWood = new THREE.MeshLambertMaterial({ color: 0xffa8cc, flatShading: true });
@@ -93,7 +93,7 @@ export class SakuraMountain {
     if (g.bridgeFootprints) g.bridgeFootprints.push(def);
 
     // Alternating white & pink wooden suspension planks
-    const plankCount = 26;
+    const plankCount = 18;
     const dz = len / plankCount;
     for (let i = 0; i < plankCount; i++) {
       const u0 = i / plankCount;
@@ -211,42 +211,22 @@ export class SakuraMountain {
     const lampMat = new THREE.MeshLambertMaterial({ color: 0xffd6eb, emissive: 0xff5c9e, emissiveIntensity: 1.0 });
     lampMat.userData.lantern = true;
 
-    // Gentle welcoming stepped walkway from the top of the suspension bridge onto the big flat market plaza
-    const pathPts = [
-      new THREE.Vector3(cx, g.getTerrainHeight(cx, 64.5), 64.5),
-      new THREE.Vector3(cx, g.getTerrainHeight(cx, 67.5), 67.5),
-      new THREE.Vector3(cx, g.getTerrainHeight(cx, 71.5), 71.5),
-      new THREE.Vector3(cx, g.getTerrainHeight(cx, 75.5), 75.5)
-    ];
-    const pathCurve = new THREE.CatmullRomCurve3(pathPts);
-    const totalSteps = 14;
-
-    for (let i = 0; i <= totalSteps; i++) {
-      const u = i / totalSteps;
-      const p = pathCurve.getPointAt(u);
-      const py = g.getTerrainHeight(p.x, p.z);
-
+    // Short level pink-and-white entrance apron connecting the bridge top seamlessly onto the paved plaza
+    const gy = g.getTerrainHeight(cx, 67.6);
+    for (let i = 0; i < 3; i++) {
+      const sz = 66.8 + i * 1.1;
       const slab = new THREE.Mesh(
-        new THREE.BoxGeometry(4.4, 0.45, 1.35),
-        i % 3 === 0 ? stepPink : stepWhite
+        new THREE.BoxGeometry(4.8, 0.22, 1.05),
+        i % 2 === 0 ? stepPink : stepWhite
       );
-      slab.position.set(p.x, py + 0.02, p.z);
+      slab.position.set(cx, gy - 0.01, sz);
       slab.receiveShadow = true;
       this.staticGroup.add(slab);
-
-      g.platforms.push({
-        type: 'cylinder',
-        x: p.x,
-        z: p.z,
-        radius: 2.3,
-        topY: py + 0.24
-      });
     }
 
-    // Ornate white-and-pink Torii gate welcoming you onto the 6-shop summit market plaza!
+    // Ornate white-and-pink Torii gate right at the market plaza entrance!
     const gx = cx;
-    const gz = 67.5;
-    const gy = g.getTerrainHeight(gx, gz);
+    const gz = 67.6;
     [-2.8, 2.8].forEach(ox => {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 5.8, 10), hotPink);
       col.position.set(gx + ox, gy + 2.9, gz);
