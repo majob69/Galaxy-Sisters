@@ -49,10 +49,10 @@ export function winterHeight(x, z) {
   const lz = z - WINTER.z;
   const r = Math.hypot(lx, lz);
 
-  // Vast, gentle open snow plains
+  // Vast, flat & gently rolling open snow plain (no mountains inside the biome)
   let h = FLOOR_Y
-    + simplex2(lx * 0.018 + 2.1, lz * 0.018 - 1.3) * 1.4
-    + simplex2(lx * 0.055 - 4.7, lz * 0.055 + 3.2) * 0.35;
+    + simplex2(lx * 0.018 + 2.1, lz * 0.018 - 1.3) * 0.55
+    + simplex2(lx * 0.055 - 4.7, lz * 0.055 + 3.2) * 0.18;
 
   // Flatten the frozen lake basin cleanly
   const dl = Math.hypot(x - WINTER_LAKE.x, z - WINTER_LAKE.z);
@@ -70,16 +70,16 @@ export function winterHeight(x, z) {
 
   // Flatten the pass arrival apron
   const dp = Math.hypot(x - WINTER_PASS.x, z - WINTER_PASS.zEnd);
-  if (dp < 16) {
-    const k = 1 - smoothstep(8, 16, dp);
+  if (dp < 18) {
+    const k = 1 - smoothstep(8, 18, dp);
     h += (FLOOR_Y - h) * k;
   }
 
-  // Distant snowy mountain rim around the open plain (wide open gap at bridge entrance)
-  const nearPass = Math.abs(x - WINTER_PASS.x) < 26 && z > WINTER.z + 45;
-  const nearCave = x > WINTER_CAVE.x - 20 && x < WINTER_CAVE.x + 20 && z < WINTER_CAVE.z + 24;
-  if (!nearPass && !nearCave) {
-    h += smoothstep(WINTER.r - 10, WINTER.r + 14, r) * 24;
+  // Distant snowy mountain rim ONLY far outside the playable snow biome (never inside it, never on the bridge side)
+  if (r > WINTER.r + 4 && z < WINTER_PASS.zEnd - 6) {
+    const caveGap = 1 - smoothstep(16, 36, Math.hypot(x - WINTER_CAVE.x, z - WINTER_CAVE.z));
+    const rim = smoothstep(WINTER.r + 4, WINTER.r + 32, r) * (1 - caveGap);
+    h += rim * 22;
   }
   return h;
 }
