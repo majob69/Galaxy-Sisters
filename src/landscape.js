@@ -283,7 +283,12 @@ export function baseHeight(x, z) {
     mountains = Math.max(mountains, sakuraH);
   }
 
-  return (hill + mountains) * flatFactor;
+  const baseH = (hill + mountains) * flatFactor;
+  if (sd < 23.5) {
+    const flatPlateau = 1 - smoothstep(19.5, 23.5, sd);
+    return baseH * (1 - flatPlateau) + 52.0 * flatPlateau;
+  }
+  return baseH;
 }
 
 // Nearest water edge found by the last carve() call (signed distance, water level)

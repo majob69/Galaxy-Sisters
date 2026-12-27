@@ -14,7 +14,72 @@ import { addAnimeFace, blinkFace } from './characters.js';
 import { sfx } from './game/shared.js';
 import { SAKURA_MOUNTAIN } from './sakuramountain.js';
 
-const RANGE = 3.8;
+const RANGE = 4.4;
+
+function pinkPavingTex() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+  const cx = 512, cy = 512;
+
+  // Soft rose-cream mortar bed
+  ctx.fillStyle = '#e7bed2';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  const stoneCols = ['#ffb3d6', '#ff9ec9', '#ffc6e0', '#f78ec0', '#ffd4e9', '#f29bc6'];
+  let seed = 42;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+  // Concentric rings of handcrafted pink cobblestones
+  const ringStep = 28;
+  for (let r = 64; r <= 496; r += ringStep) {
+    const count = Math.max(12, Math.round((2 * Math.PI * r) / 34));
+    const offset = ((r / ringStep) % 2) * (Math.PI / count);
+    for (let i = 0; i < count; i++) {
+      const a0 = offset + (i / count) * Math.PI * 2;
+      const a1 = offset + ((i + 1) / count) * Math.PI * 2;
+      const padA = 0.012 * (260 / Math.max(120, r));
+      const rIn = r - ringStep * 0.44;
+      const rOut = r + ringStep * 0.44;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOut, a0 + padA, a1 - padA);
+      ctx.arc(cx, cy, rIn, a1 - padA, a0 + padA, true);
+      ctx.closePath();
+
+      // Highlight border rings in richer pink
+      const isBorderRing = r > 462 || (r > 130 && r < 164);
+      ctx.fillStyle = isBorderRing
+        ? (i % 2 === 0 ? '#ff6fae' : '#ff99c8')
+        : stoneCols[Math.floor(rand() * stoneCols.length)];
+      ctx.fill();
+
+      // Subtle bevel highlight & stone edge
+      ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  // Decorative pink sakura rosette center under the fountain
+  ctx.fillStyle = '#ff8ec2';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.fill();
+  for (let p = 0; p < 8; p++) {
+    const a = (p / 8) * Math.PI * 2;
+    ctx.fillStyle = '#ffe2f0';
+    ctx.beginPath();
+    ctx.ellipse(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32, 16, 8, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
 
 function shopSignTex(title, subtitle, bg = '#fff4fa', border = '#ff66a3', fg = '#7a1c4b') {
   const c = document.createElement('canvas');
@@ -97,37 +162,265 @@ export class SakuraShops {
     this.vendors = [];
     this.spider = null;
     this.cauldronBubbles = [];
+    this.fountainDrops = [];
+    this.fountainRipples = [];
+    this.fountainPetals = [];
+    this.fountainCrown = null;
     this.openShopDef = null;
 
     this.cx = SAKURA_MOUNTAIN.x; // -4
     this.cz = SAKURA_MOUNTAIN.z; // 84
     this.floorY = game.getTerrainHeight(this.cx, this.cz);
+    this.plazaTopY = this.floorY + 0.08;
 
     this.buildPlaza();
+    this.buildFountain();
     this.buildAllSixShops();
     this.buildShopUI();
   }
 
-  // ---------- Big scenic paved plaza on the summit plateau ----------
+  // ---------- Flat pink-cobblestone paved plaza on the summit plateau ----------
   buildPlaza() {
     const g = this.game;
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffeaf4 });
-    const ringMat = new THREE.MeshLambertMaterial({ color: 0xffb3d4 });
-    const plaza = new THREE.Mesh(new THREE.CircleGeometry(18.5, 48), mat);
-    plaza.rotation.x = -Math.PI / 2;
-    plaza.position.set(this.cx, this.floorY + 0.05, this.cz);
+    const paveTex = pinkPavingTex();
+    const topMat = new THREE.MeshLambertMaterial({ map: paveTex });
+    const sideMat = new THREE.MeshLambertMaterial({ color: 0xe688b4, flatShading: true });
+
+    // Solid flat circular stone terrace (100% level pink-stone paving)
+    const plaza = new THREE.Mesh(
+      new THREE.CylinderGeometry(16.6, 16.9, 0.16, 48),
+      [sideMat, topMat, sideMat]
+    );
+    plaza.position.set(this.cx, this.floorY, this.cz);
     plaza.receiveShadow = true;
     g.scene.add(plaza);
 
-    const ring = new THREE.Mesh(new THREE.RingGeometry(17.5, 18.6, 48), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(this.cx, this.floorY + 0.07, this.cz);
-    g.scene.add(ring);
+    // Individual 3D pink curb stones around the circular edge
+    const curbCols = [0xff85bc, 0xffaad1, 0xf272ad, 0xffc2df];
+    const curbMats = curbCols.map(col => new THREE.MeshLambertMaterial({ color: col, flatShading: true }));
+    const curbCount = 44;
+    for (let i = 0; i < curbCount; i++) {
+      const a = (i / curbCount) * Math.PI * 2;
+      const sx = this.cx + Math.sin(a) * 16.45;
+      const sz = this.cz + Math.cos(a) * 16.45;
+      const stone = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.18, 0.58), curbMats[i % curbMats.length]);
+      stone.position.set(sx, this.plazaTopY + 0.04, sz);
+      stone.rotation.y = a;
+      g.scene.add(stone);
+    }
+  }
 
-    const innerRing = new THREE.Mesh(new THREE.RingGeometry(5.2, 5.8, 36), ringMat);
-    innerRing.rotation.x = -Math.PI / 2;
-    innerRing.position.set(this.cx, this.floorY + 0.07, this.cz);
-    g.scene.add(innerRing);
+  // ---------- Detailed multi-tiered Sakura Marble Fountain in the center ----------
+  buildFountain() {
+    const g = this.game;
+    const fg = new THREE.Group();
+    fg.position.set(this.cx, this.plazaTopY, this.cz);
+
+    const marble = new THREE.MeshLambertMaterial({ color: 0xfff5fa, flatShading: true });
+    const roseStone = new THREE.MeshLambertMaterial({ color: 0xffb3d6, flatShading: true });
+    const deepPink = new THREE.MeshLambertMaterial({ color: 0xff6fae, flatShading: true });
+    const gold = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x664400, emissiveIntensity: 0.25 });
+    const waterMat = new THREE.MeshLambertMaterial({
+      color: 0x6ce5ff,
+      emissive: 0x1b7ca8,
+      emissiveIntensity: 0.35,
+      transparent: true,
+      opacity: 0.88
+    });
+
+    // 1. Two stepped circular marble & pink-quartz plinths
+    const step1 = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 4.0, 0.2, 24), roseStone);
+    step1.position.y = 0.1;
+    step1.receiveShadow = true;
+    fg.add(step1);
+
+    const step2 = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.55, 0.22, 24), marble);
+    step2.position.y = 0.31;
+    step2.receiveShadow = true;
+    fg.add(step2);
+
+    // 2. Sculpted outer basin wall + rounded seating rim
+    const basinOuter = new THREE.Mesh(new THREE.CylinderGeometry(3.18, 3.05, 0.72, 24, 1, true), marble);
+    basinOuter.position.y = 0.78;
+    basinOuter.castShadow = true;
+    fg.add(basinOuter);
+
+    const basinInner = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.88, 2.88, 0.72, 24, 1, true),
+      new THREE.MeshLambertMaterial({ color: 0xd9f7ff, side: THREE.BackSide })
+    );
+    basinInner.position.y = 0.78;
+    fg.add(basinInner);
+
+    const basinFloor = new THREE.Mesh(new THREE.CircleGeometry(2.9, 24), new THREE.MeshLambertMaterial({ color: 0x7fd8f5 }));
+    basinFloor.rotation.x = -Math.PI / 2;
+    basinFloor.position.y = 0.44;
+    fg.add(basinFloor);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.04, 0.17, 10, 32), roseStone);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 1.14;
+    fg.add(rim);
+
+    // 12 decorative pink-stone medallions & golden orbs around the basin wall
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.68, 0.22), roseStone);
+      pilaster.position.set(Math.sin(a) * 3.16, 0.76, Math.cos(a) * 3.16);
+      pilaster.rotation.y = a;
+      fg.add(pilaster);
+
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), i % 2 === 0 ? deepPink : gold);
+      gem.position.set(Math.sin(a) * 3.28, 0.8, Math.cos(a) * 3.28);
+      fg.add(gem);
+    }
+
+    // Lower sparkling water surface
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.92, 28), waterMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.96;
+    fg.add(pool);
+
+    // Expanding ripple rings on the lower pool
+    for (let r = 0; r < 3; r++) {
+      const rip = new THREE.Mesh(
+        new THREE.RingGeometry(0.45, 0.56, 24),
+        new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+      );
+      rip.rotation.x = -Math.PI / 2;
+      rip.position.y = 0.985;
+      fg.add(rip);
+      this.fountainRipples.push({ mesh: rip, ph: r / 3 });
+    }
+
+    // Floating pink sakura petals drifting on the water
+    const petalMat = new THREE.MeshBasicMaterial({ color: 0xffa6d0, side: THREE.DoubleSide });
+    for (let p = 0; p < 10; p++) {
+      const pet = new THREE.Mesh(new THREE.CircleGeometry(0.12, 6), petalMat);
+      pet.rotation.x = -Math.PI / 2;
+      const a = (p / 10) * Math.PI * 2;
+      const rad = 1.4 + (p % 3) * 0.42;
+      pet.position.set(Math.sin(a) * rad, 0.99, Math.cos(a) * rad);
+      fg.add(pet);
+      this.fountainPetals.push({ mesh: pet, a, rad, speed: 0.18 + (p % 3) * 0.06 });
+    }
+
+    // 3. Fluted central marble column + 4 carved lotus buttresses
+    const baseCol = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.92, 1.35, 16), marble);
+    baseCol.position.y = 1.15;
+    fg.add(baseCol);
+
+    const goldRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.06, 8, 20), gold);
+    goldRing1.rotation.x = Math.PI / 2;
+    goldRing1.position.y = 1.78;
+    fg.add(goldRing1);
+
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.95, 0.52), roseStone);
+      scroll.position.set(Math.sin(a) * 0.78, 1.25, Math.cos(a) * 0.78);
+      scroll.rotation.y = a;
+      fg.add(scroll);
+    }
+
+    // 4. Middle scalloped basin (tier 2)
+    const tier2Shell = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 0.65, 0.52, 20), marble);
+    tier2Shell.position.y = 2.02;
+    fg.add(tier2Shell);
+    const tier2Rim = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.11, 8, 24), roseStone);
+    tier2Rim.rotation.x = Math.PI / 2;
+    tier2Rim.position.y = 2.28;
+    fg.add(tier2Rim);
+    const tier2Water = new THREE.Mesh(new THREE.CircleGeometry(1.64, 20), waterMat);
+    tier2Water.rotation.x = -Math.PI / 2;
+    tier2Water.position.y = 2.26;
+    fg.add(tier2Water);
+
+    // 5. Upper fluted column & top lotus basin (tier 3)
+    const upperCol = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.5, 1.05, 14), marble);
+    upperCol.position.y = 2.75;
+    fg.add(upperCol);
+    const tier3Shell = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.35, 0.38, 16), roseStone);
+    tier3Shell.position.y = 3.35;
+    fg.add(tier3Shell);
+    const tier3Water = new THREE.Mesh(new THREE.CircleGeometry(0.86, 16), waterMat);
+    tier3Water.rotation.x = -Math.PI / 2;
+    tier3Water.position.y = 3.53;
+    fg.add(tier3Water);
+
+    // 6. Blooming pink crystal Sakura Lotus finial at the very top
+    const crown = new THREE.Group();
+    crown.position.y = 3.78;
+    const lotusMat = new THREE.MeshLambertMaterial({
+      color: 0xff85c0,
+      emissive: 0xff4d94,
+      emissiveIntensity: 0.45,
+      flatShading: true
+    });
+    for (let p = 0; p < 8; p++) {
+      const a = (p / 8) * Math.PI * 2;
+      const pet = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.52, 5), lotusMat);
+      pet.position.set(Math.sin(a) * 0.24, 0.12, Math.cos(a) * 0.24);
+      pet.rotation.set(Math.cos(a) * 0.65, 0, -Math.sin(a) * 0.65);
+      crown.add(pet);
+    }
+    const crystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.24, 0),
+      new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x80ecff, emissiveIntensity: 0.85 })
+    );
+    crystal.position.y = 0.35;
+    crown.add(crystal);
+    fg.add(crown);
+    this.fountainCrown = crown;
+
+    // 7. Sparkling animated water-arc streams (from top & middle tiers)
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0xd9f8ff, transparent: true, opacity: 0.85 });
+    // 8 streams from middle tier to lower pool (3 drops per stream)
+    for (let s = 0; s < 8; s++) {
+      const a = (s / 8) * Math.PI * 2;
+      for (let d = 0; d < 3; d++) {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.085, 6, 6), dropMat);
+        fg.add(drop);
+        this.fountainDrops.push({
+          mesh: drop,
+          a,
+          r0: 1.68,
+          r1: 2.48,
+          y0: 2.28,
+          y1: 0.98,
+          arc: 0.42,
+          ph: (d / 3) + s * 0.11,
+          speed: 0.95
+        });
+      }
+    }
+    // 6 streams from top lotus crown to middle tier (3 drops per stream)
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2 + 0.25;
+      for (let d = 0; d < 3; d++) {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 6), dropMat);
+        fg.add(drop);
+        this.fountainDrops.push({
+          mesh: drop,
+          a,
+          r0: 0.18,
+          r1: 1.28,
+          y0: 4.18,
+          y1: 2.28,
+          arc: 0.55,
+          ph: (d / 3) + s * 0.17,
+          speed: 1.05
+        });
+      }
+    }
+
+    // Soft aqua-pink glow illuminating the fountain
+    const fLight = new THREE.PointLight(0x9ff3ff, 2.0, 18);
+    fLight.position.set(0, 2.8, 0);
+    fg.add(fLight);
+
+    g.scene.add(fg);
+    g.colliders.push({ type: 'cylinder', x: this.cx, z: this.cz, radius: 3.35, minY: this.plazaTopY - 1, maxY: this.plazaTopY + 4.5 });
   }
 
   // ---------- Helper: base wooden/themed stall frame ----------
@@ -233,17 +526,19 @@ export class SakuraShops {
     return grp;
   }
 
-  // ---------- Place all 6 custom shops around the summit plaza ----------
+  // ---------- Place all 6 bigger custom shops closely together in a circle around the central fountain ----------
   buildAllSixShops() {
-    const r = 13.5;
-    // Arrange 6 shops in a welcoming wide arc around the plaza (leaving north entrance z=67.5 wide open!)
+    const r = 10.6;
+    const shopScale = 1.24;
+    // 6 shops evenly arranged in a tight, welcoming circle around the fountain
+    // (the north gap at 180° opens straight onto the Torii gate & stairs)
     const angles = [
-      -2.42, // 1. Blumenshop (West-Nord)
-      -1.58, // 2. Essen-Shop (West)
-      -0.78, // 3. Baumaterialien-Shop (Süd-West)
-       0.78, // 4. Möbel-Shop (Süd-Ost)
-       1.58, // 5. Waffen-Shop (Ost)
-       2.42  // 6. Tränke-Shop (Ost-Nord)
+      -5 * Math.PI / 6, // 1. Blumenshop (Nord-West)
+      -Math.PI / 2,     // 2. Essen-Shop (West)
+      -Math.PI / 6,     // 3. Baumaterialien-Shop (Süd-West)
+       Math.PI / 6,     // 4. Möbel-Shop (Süd-Ost)
+       Math.PI / 2,     // 5. Waffen-Shop (Ost)
+       5 * Math.PI / 6  // 6. Tränke-Shop (Nord-Ost)
     ];
 
     const builders = [
@@ -258,18 +553,19 @@ export class SakuraShops {
     angles.forEach((ang, i) => {
       const sx = this.cx + Math.sin(ang) * r;
       const sz = this.cz + Math.cos(ang) * r;
-      const sy = this.game.getTerrainHeight(sx, sz);
+      const sy = this.plazaTopY;
       const face = Math.atan2(this.cx - sx, this.cz - sz);
 
       const group = new THREE.Group();
       group.position.set(sx, sy, sz);
       group.rotation.y = face;
+      group.scale.setScalar(shopScale);
 
       const meta = builders[i](group);
       this.game.scene.add(group);
-      this.game.colliders.push({ type: 'cylinder', x: sx, z: sz, radius: 2.3, minY: sy - 1, maxY: sy + 4 });
+      this.game.colliders.push({ type: 'cylinder', x: sx, z: sz, radius: 2.75, minY: sy - 1, maxY: sy + 5 });
 
-      const front = new THREE.Vector3(sx + Math.sin(face) * 2.5, sy, sz + Math.cos(face) * 2.5);
+      const front = new THREE.Vector3(sx + Math.sin(face) * 3.1, sy, sz + Math.cos(face) * 3.1);
       this.shops.push({ ...meta, x: sx, z: sz, front, group });
     });
   }
@@ -1076,6 +1372,29 @@ export class SakuraShops {
       const u = (t * 0.65 + b.ph) % 1;
       b.mesh.position.y = b.baseY + u * 0.85;
       b.mesh.scale.setScalar(1 - u * 0.55);
+    });
+
+    // Animated central Sakura fountain (water arcs, ripples, floating petals & spinning crystal lotus)
+    if (this.fountainCrown) {
+      this.fountainCrown.rotation.y = t * 0.45;
+    }
+    this.fountainDrops.forEach(d => {
+      const u = (t * d.speed + d.ph) % 1;
+      const rad = d.r0 + (d.r1 - d.r0) * u;
+      const y = d.y0 + (d.y1 - d.y0) * u + Math.sin(u * Math.PI) * d.arc;
+      d.mesh.position.set(Math.sin(d.a) * rad, y, Math.cos(d.a) * rad);
+      d.mesh.scale.setScalar(0.65 + Math.sin(u * Math.PI) * 0.55);
+    });
+    this.fountainRipples.forEach(r => {
+      const u = (t * 0.45 + r.ph) % 1;
+      r.mesh.scale.setScalar(1 + u * 4.2);
+      r.mesh.material.opacity = (1 - u) * 0.55;
+    });
+    this.fountainPetals.forEach(p => {
+      const a = p.a + t * p.speed;
+      p.mesh.position.x = Math.sin(a) * p.rad;
+      p.mesh.position.z = Math.cos(a) * p.rad;
+      p.mesh.rotation.z = a * 1.4;
     });
 
     if (this.openShopDef) {
