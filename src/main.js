@@ -35,6 +35,7 @@ import { WinterLand, winterHeight, WINTER, WINTER_PASS, inWinterArea, inWinterPa
 import { SakuraMountain, SAKURA_MOUNTAIN } from './sakuramountain.js';
 import { SakuraShops } from './sakurashops.js';
 import { SakuraEstate, inSakuraEstate, sakuraEstateHeight } from './sakuraestate.js';
+import { BlueHouseInterior, findInteriorAt, inBlueHouse, blueHouseHeight } from './bluehouse.js';
 import { WorldMap } from './worldmap.js';
 import { PhotoMode } from './photomode.js';
 import { WORLD_SEED, mulberry32, sfx } from './game/shared.js';
@@ -196,6 +197,9 @@ class GalaxySistersGame {
     // Flat building estate behind Sakura Mountain: wall + gate, large Sternenvilla plot & 2 rare flowerbed plots
     this.sakuraEstate = new SakuraEstate(this);
     this.interactions.register(() => this.sakuraEstate.getInteraction());
+    // Two-story Blue House & Pink House swinging doors + separate spacious 4-room interior maps
+    this.blueHouse = new BlueHouseInterior(this);
+    this.interactions.register(() => this.blueHouse.getInteraction());
     this.worldMap = new WorldMap(this);
     this.photo = new PhotoMode(this);
 
@@ -251,6 +255,7 @@ class GalaxySistersGame {
     if (x > 300) return forestHeight(x, z); // the enchanted forest lies far to the east
     if (x < -300) return castleHeight(x, z); // the star castle floats far to the west
     if (inWinterArea(x, z)) return winterHeight(x, z); // vast snow region behind the northern mountains
+    if (inBlueHouse(x, z)) return blueHouseHeight(); // separate spacious 2-story interiors for Blue & Pink houses
     if (inSakuraEstate(x, z)) return sakuraEstateHeight(); // flat building estate behind Sakura Mountain
     return this.heightfield.height(x, z);
   }
@@ -262,6 +267,7 @@ class GalaxySistersGame {
     if (inMineArea(x, z)) return true;
     if (inWinterArea(x, z)) return Math.hypot(x - WINTER.x, z - WINTER.z) <= WINTER.r - 2 || inWinterPass(x, z);
     if (inWinterPass(x, z)) return true;
+    if (inBlueHouse(x, z)) return true;
     if (inSakuraEstate(x, z)) return true;
     if (Math.hypot(x - SAKURA_MOUNTAIN.x, z - SAKURA_MOUNTAIN.z) <= 23) return true;
     return Math.abs(x) <= 96 && Math.abs(z) <= 96;
@@ -285,6 +291,12 @@ class GalaxySistersGame {
       return;
     }
     if (inMineArea(pos.x, pos.z)) return;
+    const interior = findInteriorAt(pos.x, pos.z);
+    if (interior) {
+      pos.x = Math.max(interior.x - interior.halfW + 0.7, Math.min(interior.x + interior.halfW - 0.7, pos.x));
+      pos.z = Math.max(interior.z - interior.halfD + 0.7, Math.min(interior.z + interior.halfD - 0.7, pos.z));
+      return;
+    }
     if (inWinterArea(pos.x, pos.z)) {
       if (inWinterPass(pos.x, pos.z)) return;
       const dx = pos.x - WINTER.x;
@@ -427,6 +439,7 @@ class GalaxySistersGame {
     this.sakuraMountain.update(delta);
     this.sakuraShops.update(delta);
     this.sakuraEstate.update(delta);
+    this.blueHouse.update(delta);
     this.arenaLock.update(delta);
     this.market.update(delta);
     this.houses.update(delta);

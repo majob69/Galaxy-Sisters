@@ -76,13 +76,13 @@ export class Houses {
     // Keep houses well away from the snow-biome bridge corridor
     taken.push({ x: -24, z: -58, r: 26 }, { x: -24, z: -38, r: 18 });
     const spots = [
-      { target: { x: -42, z: 12 }, colors: { wall: 0xfff1d6, roof: 0xd9534f, trim: 0x8d5a34 }, name: 'Rosenhaus' },
-      { target: { x: -30, z: 28 }, colors: { wall: 0xe3f0ff, roof: 0x4f7bd9, trim: 0x6b4a2b }, name: 'Blaues Haus' }
+      { target: { x: -42, z: 12 }, colors: { wall: 0xffe6f2, roof: 0xff6fae, trim: 0xd65a96 }, name: 'Rosa Haus', floors: 2 },
+      { target: { x: -30, z: 28 }, colors: { wall: 0xe3f0ff, roof: 0x4f7bd9, trim: 0x6b4a2b }, name: 'Blaues Haus', floors: 2 }
     ];
     spots.forEach((s, i) => {
       const spot = findFlatSpot(game, { target: s.target, radius: 6.5, avoid: taken, pull: 0.12 });
       taken.push({ x: spot.x, z: spot.z, r: 9 });
-      this.houses.push(this.buildHouse(spot.x, spot.z, s.colors, `house${i}`, s.name, false));
+      this.houses.push(this.buildHouse(spot.x, spot.z, s.colors, `house${i}`, s.name, false, s.floors || 1));
     });
     // building plot for the player's own house (far from the bridge)
     const plot = findFlatSpot(game, { target: { x: -46, z: 28 }, radius: 6.5, avoid: taken, pull: 0.12 });
