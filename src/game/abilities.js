@@ -48,6 +48,7 @@ export const abilityMethods = {
     this.coop.sendCast(1);
     if (this.shrine) this.shrine.onCast(this.activeSisterIdx, 1, this.playerGroup.position);
     if (this.castle) this.castle.onCast(this.activeSisterIdx, this.playerGroup.position);
+    if (this.tutorial) this.tutorial.onAbilityCast();
 
     if (this.activeSisterIdx === 0) {
       // Luna P1: Mondschild - hands come together, then push apart to form the shield!
@@ -184,6 +185,7 @@ export const abilityMethods = {
     this.coop.sendCast(2);
     if (this.shrine) this.shrine.onCast(this.activeSisterIdx, 2, this.playerGroup.position);
     if (this.castle) this.castle.onCast(this.activeSisterIdx, this.playerGroup.position);
+    if (this.tutorial) this.tutorial.onAbilityCast();
 
     if (this.activeSisterIdx === 0) {
       // Luna P2: Heilung - jumping 360° spin with a little magic wand appearing in her hand!
@@ -570,6 +572,7 @@ export const abilityMethods = {
     this.hitWisps(pos, radius, dmg);
     if (this.wildlife) this.wildlife.hitFoes(pos, radius, dmg);
     if (this.castle) this.castle.areaHit(pos, radius, dmg);
+    if (this.tutorial) this.tutorial.hitDummyAt(pos, radius, dmg);
   },
 
   // Damage after the star level bonus
@@ -646,6 +649,13 @@ export const abilityMethods = {
       }
 
       if (!p.remote && this.castle && this.castle.tryHit(p.mesh.position, p.damage)) {
+        this.fx.flash(p.mesh.position, p.trail || new THREE.Color(2, 2, 2), 3, 0.25);
+        this.scene.remove(p.mesh);
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      if (!p.remote && this.tutorial && this.tutorial.hitDummyAt(p.mesh.position, 1.2, p.damage)) {
         this.fx.flash(p.mesh.position, p.trail || new THREE.Color(2, 2, 2), 3, 0.25);
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);

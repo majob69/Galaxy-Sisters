@@ -520,6 +520,50 @@ export class StarCastle {
     body.position.y = 2.7;
     grp.add(body);
 
+    // Ornate golden shoulder pauldrons, glowing chest star-crystal & royal collar!
+    [-1, 1].forEach(s => {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), gold);
+      pauldron.scale.set(1.25, 0.72, 1.0);
+      pauldron.position.set(s * 0.85, 3.38, 0);
+      grp.add(pauldron);
+    });
+    const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), eye);
+    chestGem.position.set(0, 3.05, 0.62);
+    grp.add(chestGem);
+
+    // Floating spinning golden-violet Star-Empress Halo behind her head!
+    const halo = new THREE.Group();
+    halo.position.set(0, 4.35, -0.55);
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.06, 8, 32), gold);
+    halo.add(haloRing);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.45, 4), gold);
+      sp.position.set(Math.cos(a) * 1.55, Math.sin(a) * 1.55, 0);
+      sp.rotation.z = a - Math.PI / 2;
+      halo.add(sp);
+    }
+    grp.add(halo);
+    this.umbraHalo = halo;
+
+    // 24 Orbiting Dark-Star & Golden Aura Particles floating continuously around Umbra!
+    this.umbraOrbs = [];
+    const orbCols = [0xc77dff, 0xffd166, 0xff4d94, 0x9d4edd];
+    for (let i = 0; i < 24; i++) {
+      const o = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.09 + (i % 3) * 0.04, 0),
+        new THREE.MeshBasicMaterial({ color: orbCols[i % 4] })
+      );
+      grp.add(o);
+      this.umbraOrbs.push({
+        mesh: o,
+        r: 1.45 + (i % 4) * 0.48,
+        y: 0.6 + (i / 24) * 4.5,
+        sp: (i % 2 === 0 ? 1 : -1) * (0.9 + (i % 5) * 0.25),
+        ph: i * 0.9
+      });
+    }
+
     // Majestic Head + Layered Anime Bangs + 10 Flowing Animated Hair Strands!
     const headGrp = new THREE.Group();
     headGrp.position.y = 4.15;
@@ -1471,13 +1515,29 @@ export class StarCastle {
       return;
     }
     if (d.st === 'awaken') {
+      // ENTIRE Final Boss Battle against Umbra plays out as one seamless, epic animated movie sequence!
+      //  0.0..4.2s: Umbra introduces herself & summons her Star-Eater Staff
+      //  4.2..7.6s: Sister gathers swirling galaxy power & enters battle stance
+      //  7.6..13.5s: Animated magical duel — sister ignites all 4 seals & shatters Umbra's shield!
+      //  13.5s -> triggers phase2 (50% HP collapse, ground-quake rise & blazing RED eyes!)
       d.awake = true;
-      this.pos.y = floorY + 4.5 + Math.min(1, d.timer / 3.5) * 1.8;
-      if (d.timer > 7.6) this.setState('idle');
+      if (d.timer < 7.6) {
+        this.pos.y = floorY + 4.5 + Math.min(1, d.timer / 3.5) * 1.8;
+      } else if (d.timer < 13.5) {
+        const du = (d.timer - 7.6) / 5.9;
+        this.pos.x = CASTLE.x + Math.sin(du * Math.PI * 2) * 5.5;
+        this.pos.z = CASTLE.z - 5 + Math.cos(du * Math.PI * 2) * 3.5;
+        this.pos.y = floorY + 5.8 + Math.sin(d.timer * 3) * 0.5;
+        d.hp = Math.round(d.maxHp * (1 - du * 0.5));
+      } else {
+        d.hp = Math.round(d.maxHp * 0.5);
+        d.phase2Done = true;
+        this.setState('phase2');
+      }
       return;
     }
     if (d.st === 'phase2') {
-      // Mid-fight 50% HP cutscene: collapses to the floor, slowly rises with ground quakes, eyes turn blazing RED!
+      // Mid-fight 50% HP movie phase: collapses to floor -> rises with ground quakes -> glowing RED eyes -> final clash -> 26s Sword Finisher!
       if (d.timer < 1.5) {
         const u = d.timer / 1.5;
         this.pos.y = floorY + 4.5 * (1 - u) + 0.55;
@@ -1485,10 +1545,14 @@ export class StarCastle {
         const u = (d.timer - 1.5) / 2.6;
         const ease = u * u * (3 - 2 * u);
         this.pos.y = floorY + 0.55 + ease * 5.0;
+      } else if (d.timer < 8.4) {
+        // Final animated magical clash before the 26-second Galaxy Sword Finisher!
+        const cu = (d.timer - 4.1) / 4.3;
+        this.pos.y = floorY + 5.55 - cu * 2.5;
+        d.hp = Math.max(1, Math.round(d.maxHp * 0.5 * (1 - cu)));
       } else {
-        this.pos.y = floorY + 5.55;
+        this.die();
       }
-      if (d.timer > 5.4) this.setState('idle');
       return;
     }
     const target = cands[0];
@@ -1684,11 +1748,21 @@ export class StarCastle {
     const shieldOn = d.alive && d.st !== 'stunned';
     this.shield.material.opacity += ((shieldOn ? 0.7 : 0) - this.shield.material.opacity) * Math.min(1, delta * 4);
     this.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (0.15 + Math.sin(t * 2.5) * 0.12); });
-    // Flowing animated hair strands on Umbra!
+    // Flowing animated hair strands, spinning halo & orbiting dark-star particles around Umbra!
     if (this.hairStrands) {
       this.hairStrands.forEach(h => {
         h.pivot.rotation.x = 0.18 + Math.sin(t * 2.4 + h.ph) * 0.16;
         h.pivot.rotation.z = Math.cos(t * 1.8 + h.ph) * 0.1;
+      });
+    }
+    if (this.umbraHalo) {
+      this.umbraHalo.rotation.z = t * 0.55;
+    }
+    if (this.umbraOrbs) {
+      this.umbraOrbs.forEach(o => {
+        const a = t * o.sp + o.ph;
+        o.mesh.position.set(Math.cos(a) * o.r, o.y + Math.sin(t * 2.1 + o.ph) * 0.25, Math.sin(a) * o.r);
+        o.mesh.rotation.y = t * 2.5;
       });
     }
 
@@ -1729,7 +1803,7 @@ export class StarCastle {
         g.camera.position.lerp(uCam, Math.min(1, delta * 3.0));
         g.controls.target.lerp(this.pos.clone().add(new THREE.Vector3(0, 4.4, 0)), Math.min(1, delta * 4.0));
         g.controls.update();
-      } else {
+      } else if (awT < 7.6) {
         // Part 2 (4.2..7.6s): Camera focuses on your sister gathering swirling magic power & striking a battle pose!
         if (this.staff) { this.staff.visible = true; this.staff.scale.setScalar(1); }
         if (!this._uIntro2) {
@@ -1775,6 +1849,30 @@ export class StarCastle {
         g.camera.position.lerp(sisCam, Math.min(1, delta * 3.0));
         g.controls.target.lerp(pp.clone().add(new THREE.Vector3(0, 1.35, 0)), Math.min(1, delta * 4.0));
         g.controls.update();
+      } else {
+        // Part 3 (7.6..13.5s): Full animated magical duel! Sister darts around, ignites all 4 seals & shatters Umbra's shield!
+        const du = Math.min(1, (awT - 7.6) / 5.9);
+        const orbitA = du * Math.PI * 1.8;
+        pp.set(CASTLE.x + Math.sin(orbitA) * 9.5, CASTLE.y + Math.abs(Math.sin(du * Math.PI * 6)) * 2.2 + 0.05, CASTLE.z + Math.cos(orbitA) * 9.5);
+        g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
+        // Ignite all 4 seals dramatically one by one!
+        const sealCount = Math.min(4, Math.floor(du * 4.8));
+        for (let si = 0; si < sealCount; si++) {
+          this.seals[si].gemMat.color.copy(this.seals[si].color);
+          this.seals[si].beam.material.opacity = 0.55;
+        }
+        if (Math.random() < delta * 18) {
+          // Visible energy charge particles swirling into both Umbra and Sister + colliding magic bursts!
+          const midPt = pp.clone().lerp(this.pos, 0.5).add(new THREE.Vector3(0, 2.2, 0));
+          g.fx.emit(pp.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.2, (Math.random() - 0.5) * 1.4)), new THREE.Vector3(0, 1.5, 0), new THREE.Color(2.8, 2.2, 0.8), { size: 0.35, life: 0.5 });
+          g.fx.burst(midPt, [new THREE.Color(2.8, 2.2, 0.8), new THREE.Color(2.4, 0.7, 2.8), new THREE.Color(1.0, 2.0, 2.8)], 18, { speed: 6.5, up: 2.2, size: 0.4, gravity: 1.5 });
+          if (Math.random() < 0.35) sfx.arrowShoot();
+        }
+        if (du > 0.78) this.shield.material.opacity = Math.max(0, 0.7 * (1 - (du - 0.78) * 5));
+        const duelCam = new THREE.Vector3(CASTLE.x + Math.cos(du * 2.2) * 18, CASTLE.y + 9.0, CASTLE.z + Math.sin(du * 2.2) * 18 + 6);
+        g.camera.position.lerp(duelCam, Math.min(1, delta * 2.6));
+        g.controls.target.lerp(new THREE.Vector3(CASTLE.x, CASTLE.y + 4.0, CASTLE.z - 2), Math.min(1, delta * 3.5));
+        g.controls.update();
       }
     } else if (d.alive && d.st === 'phase2' && !this.cutscene) {
       // Mid-fight 50% HP animation: lying on the ground -> slowly rising with ground trembles -> glowing RED eyes!
@@ -1802,6 +1900,15 @@ export class StarCastle {
         }
       } else {
         this.boss.rotation.x = 0;
+        // Final animated magical clash (4.1..8.4s): red shadow ring vs leaping sister galaxy blast!
+        const cu = Math.min(1, (pT - 4.1) / 4.3);
+        const pp = g.playerGroup.position;
+        pp.set(CASTLE.x + Math.sin(cu * Math.PI * 2) * 7.5, CASTLE.y + Math.abs(Math.sin(cu * Math.PI * 4)) * 3.2 + 0.05, CASTLE.z + 7.5 - cu * 3.0);
+        g.playerGroup.rotation.y = Math.atan2(this.pos.x - pp.x, this.pos.z - pp.z);
+        if (Math.random() < delta * 14) {
+          g.fx.burst(this.pos.clone().add(new THREE.Vector3(0, 3.0, 0)), [new THREE.Color(3.2, 0.25, 0.2), new THREE.Color(2.8, 2.2, 0.8)], 18, { speed: 7, up: 2, size: 0.42, gravity: 2 });
+          sfx.hit();
+        }
       }
       // Eyes glow blazing CRIMSON RED from t = 2.8s onward!
       if (pT >= 2.8 && this.bossEyeMat) {
