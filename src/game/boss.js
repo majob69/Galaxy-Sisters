@@ -318,13 +318,14 @@ export const bossMethods = {
     this.leftWing.rotation.y = 0.6 + wingFlap;
     this.rightWing.rotation.y = -0.6 - wingFlap;
 
-    // The whirl hurts whoever is caught by it: every client checks its own sister
-    if (b.state === 'spin' && distToPlayer < 3.8 && !this.isDowned) {
+    // The whirl hurts whoever is caught by it: every client checks its own sister (with brief hit cooldown)
+    this.vortoxHitCd = Math.max(0, (this.vortoxHitCd || 0) - delta);
+    if (b.state === 'spin' && distToPlayer < 3.8 && !this.isDowned && this.vortoxHitCd <= 0) {
+      this.vortoxHitCd = 0.65;
       if (this.activeSisterIdx === 0 && this.shieldMesh.material.opacity > 0) {
         this.showFloatingText("🛡️ Mond-Schild blockt Wirbel!", this.playerGroup.position, "#90e0ef");
       } else {
-        this.playerHP = Math.max(0, this.playerHP - 0.4);
-        this.updateHPBar();
+        this.damagePlayer(6);
       }
     }
 

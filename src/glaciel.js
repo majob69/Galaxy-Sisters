@@ -241,12 +241,13 @@ export class Glaciel {
     return done ? [] : [{ id: 'glaciel', icon: '❄️', label: 'Glaciel', x: this.center.x, z: this.center.z }];
   }
 
-  candidates() {
+  candidates(range = ARENA_RADIUS + 6) {
     const g = this.game;
     const out = [];
-    if (!g.isPlayerInvisible && !g.isDowned) out.push({ id: this.myId, pos: g.playerGroup.position });
+    const close = (p) => Math.hypot(p.x - this.center.x, p.z - this.center.z) < range;
+    if (!g.isPlayerInvisible && !g.isDowned && close(g.playerGroup.position)) out.push({ id: this.myId, pos: g.playerGroup.position });
     g.remotes.list.forEach(r => {
-      if (r.hasState && !r.invisible && !r.downed) out.push({ id: r.id, pos: r.group.position });
+      if (r.hasState && !r.invisible && !r.downed && close(r.group.position)) out.push({ id: r.id, pos: r.group.position });
     });
     return out;
   }
@@ -587,7 +588,8 @@ export class Glaciel {
     const g = this.game;
     const d = this.d;
     const pp = g.playerGroup.position;
-    const mine = !g.isDowned;
+    const inArena = Math.hypot(pp.x - this.center.x, pp.z - this.center.z) < ARENA_RADIUS + 8;
+    const mine = !g.isDowned && inArena;
 
     d.zones.forEach(z => {
       const kind = z[1];
