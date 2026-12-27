@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { sfx } from './game/shared.js';
 import { ArenaLock } from './arenas.js';
-import { FOREST_ARENA, inForestArea } from './forest.js';
+import { FOREST_ARENA, FOREST_PAVILION, inForestArea, forestHeight } from './forest.js';
 
 const MAX_HP = 320;
 const HOVER_H = 3.6;
@@ -510,11 +510,10 @@ export class Morvanta {
     this.d.hp = 0;
     this.releaseSelf(false);
     this.banner.classList.remove('visible');
-    this.group.visible = false;
     this.tendril.visible = false;
-    g.fx.flash(this.pos.clone(), new THREE.Color(2.6, 1.0, 2.8), 9, 0.7);
-    g.fx.ringWave(this.pos.clone().setY(this.groundAt(this.pos.x, this.pos.z)), new THREE.Color(2.0, 0.8, 2.4), 16, 1.2);
-    g.fx.burst(this.pos.clone(), [new THREE.Color(2.6, 0.8, 2.8), new THREE.Color(2.4, 2.0, 2.6)], 120, { speed: 10, up: 4, size: 0.5, life: 1.4, gravity: 3 });
+    g.fx.flash(this.pos.clone(), new THREE.Color(2.8, 1.2, 3.0), 12, 0.9);
+    g.fx.ringWave(this.pos.clone().setY(this.groundAt(this.pos.x, this.pos.z)), new THREE.Color(2.4, 0.9, 2.6), 18, 1.2);
+    g.fx.burst(this.pos.clone(), [new THREE.Color(2.8, 0.8, 2.8), new THREE.Color(2.8, 2.2, 0.9), new THREE.Color(2.4, 2.0, 2.6)], 140, { speed: 10, up: 4.5, size: 0.55, life: 1.5, gravity: 3 });
     sfx.victory();
     g.showFloatingText('🦋 MORVANTA BESIEGT! 🦋', g.playerGroup.position, '#ff9ee6');
     g.progression.addXp(200, 'Morvanta besiegt');
@@ -522,6 +521,223 @@ export class Morvanta {
     if (g.saveGame) g.saveGame.save();
     g.quests.mark('morvanta', 'boss', 'Morvanta besiegt');
     for (let i = 0; i < 3; i++) g.dropLoot(this.pos.clone().setY(this.groundAt(this.pos.x, this.pos.z)), { dust: 1, heart: 1 });
+    this.startDefeatCutscene();
+  }
+
+  // ---------- Epic Multi-Faceted Crystal that emerges from Morvanta's defeat ----------
+  buildEpicCrystal() {
+    const grp = new THREE.Group();
+    const coreMat = new THREE.MeshLambertMaterial({
+      color: 0xff70c8,
+      emissive: 0xc77dff,
+      emissiveIntensity: 0.95,
+      flatShading: true
+    });
+    const spireMat = new THREE.MeshLambertMaterial({
+      color: 0xe0aaff,
+      emissive: 0x9d4edd,
+      emissiveIntensity: 0.85,
+      flatShading: true
+    });
+    const goldMat = new THREE.MeshLambertMaterial({
+      color: 0xffd166,
+      emissive: 0xffb703,
+      emissiveIntensity: 0.7,
+      flatShading: true
+    });
+
+    // Faceted elongated central crystal prism
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), coreMat);
+    core.scale.set(0.85, 1.85, 0.85);
+    grp.add(core);
+    const innerPrism = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: 0xfff0ff }));
+    innerPrism.scale.set(0.7, 1.6, 0.7);
+    grp.add(innerPrism);
+
+    // 6 orbiting faceted crystal crown shards
+    const shards = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), i % 2 === 0 ? spireMat : goldMat);
+      sh.scale.set(0.6, 1.9, 0.6);
+      sh.position.set(Math.cos(a) * 1.15, (i % 2 === 0 ? 0.25 : -0.25), Math.sin(a) * 1.15);
+      sh.rotation.z = Math.cos(a) * 0.28;
+      sh.rotation.x = Math.sin(a) * 0.28;
+      shards.add(sh);
+    }
+    grp.add(shards);
+
+    // Two intersecting golden runic halo rings with star beads
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.06, 8, 32), goldMat);
+    ring1.rotation.x = Math.PI / 3;
+    grp.add(ring1);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.045, 8, 32), spireMat);
+    ring2.rotation.y = Math.PI / 3;
+    ring2.rotation.x = -Math.PI / 4;
+    grp.add(ring2);
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: createSoftSpriteTexture(),
+      color: 0xffc6f0,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    halo.scale.setScalar(5.5);
+    grp.add(halo);
+
+    const light = new THREE.PointLight(0xff85d8, 3.2, 28);
+    grp.add(light);
+
+    grp.userData = { shards, ring1, ring2 };
+    return grp;
+  }
+
+  startDefeatCutscene() {
+    const g = this.game;
+    const pp = g.playerGroup.position;
+    const fallStart = this.pos.clone();
+    const fallGroundY = this.groundAt(fallStart.x, fallStart.z);
+    const pavY = forestHeight(FOREST_PAVILION.x, FOREST_PAVILION.z);
+    const crystal = this.buildEpicCrystal();
+    crystal.position.set(fallStart.x, fallGroundY + 2.2, fallStart.z);
+    crystal.visible = false;
+    g.scene.add(crystal);
+
+    // Direction from player toward fallen Morvanta (for over-the-back-of-head walk!)
+    const toBoss = new THREE.Vector3(fallStart.x - pp.x, 0, fallStart.z - pp.z);
+    if (toBoss.lengthSq() < 0.01) toBoss.set(0, 0, -1);
+    toBoss.normalize();
+
+    this.group.visible = true;
+    this.defeatCutscene = {
+      t: 0,
+      fallStart,
+      fallGroundY,
+      pavPos: new THREE.Vector3(FOREST_PAVILION.x, pavY + 0.72, FOREST_PAVILION.z),
+      crystal,
+      walkStart: pp.clone(),
+      walkEnd: pp.clone().addScaledVector(toBoss, 3.6),
+      toBoss,
+      portalOpened: false,
+      portalScale: 0.05
+    };
+  }
+
+  updateDefeatCutscene(delta) {
+    const dc = this.defeatCutscene;
+    if (!dc) return;
+    const g = this.game;
+    const pp = g.playerGroup.position;
+    dc.t += delta;
+    const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+    this.defeatWalking = false;
+
+    const crys = dc.crystal;
+    if (crys.visible) {
+      crys.rotation.y += delta * 1.8;
+      crys.userData.shards.rotation.y -= delta * 2.4;
+      crys.userData.ring1.rotation.z += delta * 2.1;
+      crys.userData.ring2.rotation.y += delta * 1.7;
+    }
+
+    if (dc.t < 2.4) {
+      // Phase 1 (0..2.4s): Camera behind the back of your sister's head as she walks slowly toward Morvanta,
+      // while Morvanta explodes in sparks and sinks slowly to the ground!
+      const u = dc.t / 2.4;
+      this.defeatWalking = u < 0.85;
+      pp.lerpVectors(dc.walkStart, dc.walkEnd, ease(Math.min(1, u / 0.85)));
+      pp.y = this.groundAt(pp.x, pp.z) + 0.05;
+      g.playerGroup.rotation.y = Math.atan2(dc.toBoss.x, dc.toBoss.z);
+
+      // Morvanta falls slowly to the ground and fades/shatters
+      const fallY = dc.fallStart.y + (dc.fallGroundY + 0.8 - dc.fallStart.y) * ease(u);
+      this.group.visible = u < 0.92;
+      this.group.position.set(dc.fallStart.x, fallY, dc.fallStart.z);
+      this.group.rotation.z = u * 0.45;
+      this.group.scale.setScalar(Math.max(0.05, 1 - Math.max(0, u - 0.65) * 3.0));
+      this.wings.forEach(w => { w.rotation.z = w.userData.side * (-0.55 - u * 0.4); });
+
+      if (Math.random() < delta * 14) {
+        g.fx.burst(this.group.position.clone(), [new THREE.Color(2.6, 0.9, 2.8), new THREE.Color(2.6, 2.1, 0.8)], 8, { speed: 4, up: 2, size: 0.35, gravity: 2 });
+      }
+
+      // Over-the-back-of-head camera looking past your sister at falling Morvanta!
+      const camPos = pp.clone().addScaledVector(dc.toBoss, -3.1).add(new THREE.Vector3(0, 2.05, 0));
+      const lookAt = this.group.position.clone().add(new THREE.Vector3(0, 1.0, 0));
+      g.camera.position.lerp(camPos, Math.min(1, delta * 3.2));
+      g.controls.target.lerp(lookAt, Math.min(1, delta * 3.5));
+      g.controls.update();
+    } else if (dc.t < 4.0) {
+      // Phase 2 (2.4..4.0s): Epic faceted Crystal rises gleaming out of the explosion!
+      this.group.visible = false;
+      this.group.scale.setScalar(1);
+      this.group.rotation.z = 0;
+      const u = ease((dc.t - 2.4) / 1.6);
+      if (!crys.visible) {
+        crys.visible = true;
+        g.fx.flash(new THREE.Vector3(dc.fallStart.x, dc.fallGroundY + 2.5, dc.fallStart.z), new THREE.Color(2.8, 2.0, 3.0), 10, 0.8);
+        g.fx.burst(new THREE.Vector3(dc.fallStart.x, dc.fallGroundY + 2.5, dc.fallStart.z), [new THREE.Color(2.8, 2.2, 0.9), new THREE.Color(2.6, 0.9, 2.6)], 70, { speed: 6, up: 3, size: 0.45, gravity: 1 });
+        sfx.magicSkill(1);
+        g.showToast('💎 Ein magischer Sternenkristall erhebt sich!', 3200);
+      }
+      crys.position.set(dc.fallStart.x, dc.fallGroundY + 1.4 + u * 5.2, dc.fallStart.z);
+      crys.scale.setScalar(0.35 + u * 0.85);
+      const camGoal = crys.position.clone().add(new THREE.Vector3(0, 1.4, 7.5));
+      g.camera.position.lerp(camGoal, Math.min(1, delta * 2.4));
+      g.controls.target.lerp(crys.position, Math.min(1, delta * 3.2));
+      g.controls.update();
+      dc.flyStart = crys.position.clone();
+    } else if (dc.t < 7.2) {
+      // Phase 3 (4.0..7.2s): Crystal flies gracefully across the Enchanted Forest directly to the Crystal Pavilion!
+      const u = ease((dc.t - 4.0) / 3.2);
+      const destHover = dc.pavPos.clone().add(new THREE.Vector3(0, 5.2, 0));
+      crys.position.lerpVectors(dc.flyStart, destHover, u);
+      crys.position.y += Math.sin(u * Math.PI) * 7.5;
+      // Sparkling golden-pink trail behind the flying crystal
+      if (Math.random() < delta * 28) {
+        g.fx.emit(crys.position.clone(), new THREE.Vector3(0, 0.2, 0), Math.random() < 0.5 ? new THREE.Color(2.8, 2.1, 0.8) : new THREE.Color(2.6, 0.9, 2.4), { size: 0.45, life: 0.8 });
+      }
+      const camGoal = crys.position.clone().add(new THREE.Vector3(-8, 4.5, 11));
+      g.camera.position.lerp(camGoal, Math.min(1, delta * 2.8));
+      g.controls.target.lerp(crys.position, Math.min(1, delta * 4.0));
+      g.controls.update();
+    } else if (dc.t < 9.4) {
+      // Phase 4 (7.2..9.4s): Crystal sinks straight down into the center floor of the Crystal Pavilion -> BIG PORTAL OPENS!
+      const u = (dc.t - 7.2) / 2.2;
+      if (u < 0.48) {
+        const su = ease(u / 0.48);
+        crys.position.set(dc.pavPos.x, dc.pavPos.y + 5.2 * (1 - su) - su * 1.4, dc.pavPos.z);
+        crys.scale.setScalar(1.2 * (1 - su * 0.45));
+      } else {
+        crys.visible = false;
+        if (!dc.portalOpened) {
+          dc.portalOpened = true;
+          g.fx.flash(dc.pavPos.clone().add(new THREE.Vector3(0, 2.5, 0)), new THREE.Color(2.8, 2.2, 1.0), 16, 1.1);
+          g.fx.ringWave(dc.pavPos.clone(), new THREE.Color(2.8, 2.0, 0.8), 16, 1.2);
+          g.fx.burst(dc.pavPos.clone().add(new THREE.Vector3(0, 2.0, 0)), [new THREE.Color(2.8, 2.2, 0.9), new THREE.Color(2.6, 1.0, 2.8), new THREE.Color(1.4, 2.2, 2.8)], 120, { speed: 9, up: 5, size: 0.55, life: 1.5, gravity: 2 });
+          sfx.victory();
+          g.showToast('🏰 Das große Sternenschloss-Portal hat sich im Kristall-Pavillon geöffnet!', 6000);
+        }
+        const pu = ease((u - 0.48) / 0.52);
+        dc.portalScale = 0.05 + pu * 1.5;
+      }
+      const pavCam = dc.pavPos.clone().add(new THREE.Vector3(-13, 6.5, 13));
+      g.camera.position.lerp(pavCam, Math.min(1, delta * 2.5));
+      g.controls.target.lerp(dc.pavPos.clone().add(new THREE.Vector3(0, 3.0, 0)), Math.min(1, delta * 3.0));
+      g.controls.update();
+    } else {
+      // Finish cutscene & return smoothly to your sister
+      g.scene.remove(crys);
+      this.defeatWalking = false;
+      this.defeatCutscene = null;
+      const returnCam = new THREE.Vector3(pp.x, pp.y + 5.5, pp.z + 10);
+      g.camera.position.copy(returnCam);
+      if (g.cameraDesired) g.cameraDesired.copy(returnCam);
+      g.prevPlayerPos = pp.clone();
+      g.controls.target.set(pp.x, pp.y + 1.6, pp.z);
+      g.controls.update();
+    }
   }
 
   // ---------- Frame update ----------
@@ -537,7 +753,11 @@ export class Morvanta {
       }
       this.localEffects(delta);
     }
-    this.applyVisual(delta);
+    if (this.defeatCutscene) {
+      this.updateDefeatCutscene(delta);
+    } else {
+      this.applyVisual(delta);
+    }
     this.updateBanner();
   }
 

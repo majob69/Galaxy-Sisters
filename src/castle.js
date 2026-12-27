@@ -468,7 +468,7 @@ export class StarCastle {
 
   buildPortals() {
     const g = this.game;
-    const fy = forestHeight(CASTLE_PORTAL.x, CASTLE_PORTAL.z);
+    const fy = forestHeight(CASTLE_PORTAL.x, CASTLE_PORTAL.z) + 0.7;
     this.forestPortal = this.makePortal(CASTLE_PORTAL.x, fy, CASTLE_PORTAL.z, g.scene);
     this.returnPortal = this.makePortal(this.arrival.x, castleHeight(this.arrival.x, this.arrival.z + 4), this.arrival.z + 4, this.root);
   }
@@ -907,10 +907,15 @@ export class StarCastle {
     const t = g.clock.elapsedTime;
     this.inCastle = inCastleArea(g.camera.position.x);
     this.root.visible = this.inCastle;
-    // the forest portal shows up after Morvanta
+    // the forest portal opens big & grand inside the Crystal Pavilion once Morvanta's crystal sinks in!
     const inForest = g.camera.position.x > 300;
-    this.forestPortal.grp.visible = inForest && this.unlocked;
-    if (this.forestPortal.grp.visible) this.forestPortal.swirl.material.uniforms.uTime.value = t;
+    const dc = g.morvanta ? g.morvanta.defeatCutscene : null;
+    const portalReady = this.unlocked && (!dc || dc.portalOpened);
+    this.forestPortal.grp.visible = inForest && portalReady;
+    if (this.forestPortal.grp.visible) {
+      this.forestPortal.grp.scale.setScalar(dc ? dc.portalScale : 1.55);
+      this.forestPortal.swirl.material.uniforms.uTime.value = t;
+    }
     if (!this.inCastle) {
       this.banner.classList.remove('visible');
       return;

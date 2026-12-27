@@ -409,10 +409,11 @@ class GalaxySistersGame {
     }
 
     // 9.1 Player Movement with verified physics
-    if (!(this.forest && this.forest.cutscene)) {
+    const inCutscene = !!((this.forest && this.forest.cutscene) || (this.morvanta && this.morvanta.defeatCutscene));
+    if (!inCutscene) {
       this.updatePlayerMovement(delta, dtFactor);
     }
-    const cutsceneWalk = !!(this.forest && this.forest.cutsceneWalking);
+    const cutsceneWalk = !!((this.forest && this.forest.cutsceneWalking) || (this.morvanta && this.morvanta.defeatWalking));
     this.playerRig.update(delta, {
       moving: this.playerIsMoving || cutsceneWalk,
       grounded: this.isGrounded || cutsceneWalk,
@@ -483,9 +484,9 @@ class GalaxySistersGame {
       sfx.setBGMMode(dist < 28 ? 'boss' : 'peaceful');
     }
 
-    // Camera follow (or dedicated zoomed-in minecart chase camera / Zauberwald cutscene camera)
+    // Camera follow (or dedicated zoomed-in minecart chase camera / cutscene camera)
     const playerPos = this.playerGroup.position;
-    if (this.forest && this.forest.cutscene) {
+    if ((this.forest && this.forest.cutscene) || (this.morvanta && this.morvanta.defeatCutscene)) {
       // Cutscene controls camera smoothly without fighting normal orbit follow
       if (!this.prevPlayerPos) this.prevPlayerPos = playerPos.clone();
       this.prevPlayerPos.copy(playerPos);

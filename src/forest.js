@@ -19,13 +19,14 @@ export const FOREST = { x: 600, z: 0, r: 94 };
 export const FOREST_ARENA = { x: FOREST.x - 24, z: FOREST.z - 22, r: 22 };
 // a quiet clearing next to the arena where Lilli the bunny waits
 export const LILLI_SPOT = { x: FOREST_ARENA.x + 4, z: FOREST_ARENA.z + FOREST_ARENA.r + 5 };
-// the star portal to the fourth world appears here once Morvanta is beaten (see castle.js)
-export const CASTLE_PORTAL = { x: FOREST.x, z: FOREST.z - 14 };
 // Pink-gold enchanted river winding through the eastern side of the forest
 export const FOREST_RIVER_WATER_Y = 21.35;
 export const FOREST_BRIDGE = { z: 14 };
-export const FOREST_FAIRY_RING = { x: FOREST.x + 54, z: 10 };
-export const FOREST_PAVILION = { x: FOREST.x - 8, z: -66 };
+// Grand Crystal Pavilion sits directly at the east end of the Pink-Gold Bridge!
+export const FOREST_PAVILION = { x: FOREST.x + 48, z: FOREST_BRIDGE.z };
+// The Star Castle Portal opens right in the center of the Crystal Pavilion when Morvanta's crystal sinks in!
+export const CASTLE_PORTAL = { x: FOREST_PAVILION.x, z: FOREST_PAVILION.z };
+export const FOREST_FAIRY_RING = { x: FOREST.x + 56, z: 46 };
 export function forestRiverX(z) {
   return FOREST.x + 22 + Math.sin(z * 0.045) * 11;
 }
@@ -61,11 +62,11 @@ export function forestHeight(x, z) {
   // Morvanta's arena is levelled flat
   const ad = Math.hypot(x - FOREST_ARENA.x, z - FOREST_ARENA.z);
   if (ad < FOREST_ARENA.r + 7) h += (ARENA_FLOOR - h) * (1 - smoothstep(FOREST_ARENA.r + 1, FOREST_ARENA.r + 7, ad));
-  // Fairy ring & northern crystal pavilion clearings are gently levelled
+  // Fairy ring & grand Crystal Pavilion clearings are gently levelled
   const fd = Math.hypot(x - FOREST_FAIRY_RING.x, z - FOREST_FAIRY_RING.z);
   if (fd < 12) h += (22.6 - h) * (1 - smoothstep(6, 12, fd));
   const pd = Math.hypot(x - FOREST_PAVILION.x, z - FOREST_PAVILION.z);
-  if (pd < 12) h += (23.2 - h) * (1 - smoothstep(6, 12, pd));
+  if (pd < 18) h += (22.2 - h) * (1 - smoothstep(11.5, 18, pd));
   h += smoothstep(FOREST.r - 8, FOREST.r + 12, r) * 18; // the forest sits in a bowl of mossy hills
   return h;
 }
@@ -74,9 +75,10 @@ export function forestHeight(x, z) {
 function inClearing(x, z, pad = 0) {
   return Math.hypot(x - FOREST_ARENA.x, z - FOREST_ARENA.z) < FOREST_ARENA.r + 3 + pad ||
     Math.hypot(x - LILLI_SPOT.x, z - LILLI_SPOT.z) < 4 + pad ||
-    Math.hypot(x - CASTLE_PORTAL.x, z - CASTLE_PORTAL.z) < 4.5 + pad ||
+    Math.hypot(x - CASTLE_PORTAL.x, z - CASTLE_PORTAL.z) < 13.5 + pad ||
     Math.hypot(x - FOREST_FAIRY_RING.x, z - FOREST_FAIRY_RING.z) < 9.5 + pad ||
-    Math.hypot(x - FOREST_PAVILION.x, z - FOREST_PAVILION.z) < 9.5 + pad ||
+    Math.hypot(x - FOREST_PAVILION.x, z - FOREST_PAVILION.z) < 14 + pad ||
+    (Math.abs(z - FOREST_BRIDGE.z) < 5.2 + pad && x > FOREST.x + 14 && x < FOREST_PAVILION.x + 2) ||
     Math.abs(x - forestRiverX(z)) < 4.8 + pad;
 }
 
@@ -391,23 +393,65 @@ export class EnchantedForest {
     root.add(fairyGem);
     this.fairyGem = fairyGem;
 
-    // Special Landmark 2: Northern Crystal Pavilion
+    // Special Landmark 2: Grand Enlarged Crystal Pavilion directly at the east end of the Pink-Gold Bridge!
     const pavY = forestHeight(FOREST_PAVILION.x, FOREST_PAVILION.z);
-    const pavGold = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x7a5600, emissiveIntensity: 0.35, flatShading: true });
-    const pavBase = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.6, 0.4, 18), lanternStone);
-    pavBase.position.set(FOREST_PAVILION.x, pavY + 0.2, FOREST_PAVILION.z); statics.add(pavBase);
-    for (let p = 0; p < 6; p++) {
-      const a = (p / 6) * Math.PI * 2;
-      const px = FOREST_PAVILION.x + Math.cos(a) * 5.2;
-      const pz = FOREST_PAVILION.z + Math.sin(a) * 5.2;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.6, 8), lanternStone);
-      col.position.set(px, pavY + 2.5, pz); statics.add(col);
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), pavGold);
-      orb.position.set(px, pavY + 5.1, pz); statics.add(orb);
+    const pavGold = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x8a6000, emissiveIntensity: 0.42, flatShading: true });
+    const pavMarble = new THREE.MeshLambertMaterial({ color: 0xede0ff, flatShading: true });
+    const pavPink = new THREE.MeshLambertMaterial({ color: 0xff85c0, emissive: 0x8a1c58, emissiveIntensity: 0.3, flatShading: true });
+
+    // Glowing pink-gold mosaic stone pathway connecting the east end of the bridge straight onto the Pavilion!
+    const bridgeEastX = forestRiverX(FOREST_BRIDGE.z) + 6.0;
+    for (let px = bridgeEastX + 0.8; px <= FOREST_PAVILION.x - 10.2; px += 1.75) {
+      const py = forestHeight(px, FOREST_BRIDGE.z);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.16, 4.4), Math.round(px) % 2 === 0 ? pavMarble : pavPink);
+      slab.position.set(px, py + 0.06, FOREST_BRIDGE.z);
+      statics.add(slab);
     }
-    const pavRing = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.22, 8, 28), pavGold);
+
+    // Two-tiered grand octagonal platform (r = 10.8 m)
+    const pavStep1 = new THREE.Mesh(new THREE.CylinderGeometry(11.2, 11.7, 0.45, 16), lanternStone);
+    pavStep1.position.set(FOREST_PAVILION.x, pavY + 0.2, FOREST_PAVILION.z); statics.add(pavStep1);
+    const pavStep2 = new THREE.Mesh(new THREE.CylinderGeometry(10.2, 10.6, 0.35, 16), pavMarble);
+    pavStep2.position.set(FOREST_PAVILION.x, pavY + 0.52, FOREST_PAVILION.z); statics.add(pavStep2);
+
+    // Center crystal rune socket where Morvanta's crystal sinks into the floor!
+    const socketOuter = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.18, 8, 32), pavGold);
+    socketOuter.rotation.x = Math.PI / 2;
+    socketOuter.position.set(FOREST_PAVILION.x, pavY + 0.72, FOREST_PAVILION.z); statics.add(socketOuter);
+    const socketCore = new THREE.Mesh(new THREE.CircleGeometry(2.4, 24), new THREE.MeshBasicMaterial({ color: 0xd896ff }));
+    socketCore.rotation.x = -Math.PI / 2;
+    socketCore.position.set(FOREST_PAVILION.x, pavY + 0.71, FOREST_PAVILION.z); statics.add(socketCore);
+
+    // 8 tall carved marble-violet columns with golden rings, crystal orbs & sweeping dome arches!
+    for (let p = 0; p < 8; p++) {
+      const a = (p / 8) * Math.PI * 2 + Math.PI / 8;
+      const px = FOREST_PAVILION.x + Math.cos(a) * 9.1;
+      const pz = FOREST_PAVILION.z + Math.sin(a) * 9.1;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 7.2, 10), pavMarble);
+      col.position.set(px, pavY + 4.1, pz); statics.add(col);
+      const colRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 6, 14), pavGold);
+      colRing.rotation.x = Math.PI / 2;
+      colRing.position.set(px, pavY + 7.5, pz); statics.add(colRing);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), p % 2 === 0 ? pavPink : pavGold);
+      orb.position.set(px, pavY + 8.2, pz); statics.add(orb);
+      g.colliders.push({ type: 'cylinder', x: px, z: pz, radius: 0.48, minY: pavY, maxY: pavY + 8 });
+
+      // Sweeping golden dome rib rising from each column to the central crown!
+      const ribCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(px, pavY + 7.7, pz),
+        new THREE.Vector3(FOREST_PAVILION.x + Math.cos(a) * 4.5, pavY + 11.4, FOREST_PAVILION.z + Math.sin(a) * 4.5),
+        new THREE.Vector3(FOREST_PAVILION.x, pavY + 11.8, FOREST_PAVILION.z)
+      );
+      statics.add(new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 12, 0.14, 6, false), pavGold));
+    }
+    const pavRing = new THREE.Mesh(new THREE.TorusGeometry(9.1, 0.28, 8, 36), pavGold);
     pavRing.rotation.x = Math.PI / 2;
-    pavRing.position.set(FOREST_PAVILION.x, pavY + 4.8, FOREST_PAVILION.z); statics.add(pavRing);
+    pavRing.position.set(FOREST_PAVILION.x, pavY + 7.65, FOREST_PAVILION.z); statics.add(pavRing);
+    const pavCrown = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), pavPink);
+    pavCrown.position.set(FOREST_PAVILION.x, pavY + 12.2, FOREST_PAVILION.z); statics.add(pavCrown);
+    const pavLight = new THREE.PointLight(0xffb3ec, 2.6, 36);
+    pavLight.position.set(FOREST_PAVILION.x, pavY + 7.5, FOREST_PAVILION.z);
+    root.add(pavLight);
 
     root.add(bakeStaticGroup(statics));
 
