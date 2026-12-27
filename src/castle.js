@@ -488,29 +488,268 @@ export class StarCastle {
   }
 
   // ---------- Travel ----------
+  circleEyeTex() {
+    if (this._circleTex) return this._circleTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(64, 64, 58, 0, Math.PI * 2);
+    ctx.fill();
+    // Crisp concentric anime dizzy circles ("Kreisaugen") + golden shimmer
+    ctx.strokeStyle = '#3c1361';
+    ctx.lineWidth = 7;
+    [14, 30, 46].forEach(r => {
+      ctx.beginPath();
+      ctx.arc(64, 64, r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.fillStyle = '#3c1361';
+    ctx.beginPath();
+    ctx.arc(64, 64, 5, 0, Math.PI * 2);
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._circleTex = tex;
+    return tex;
+  }
+
+  setCircleEyes(on) {
+    const rig = this.game.playerRig;
+    if (!rig || !rig.eyes) return;
+    if (on) {
+      if (this._circleEyes) return;
+      const mat = new THREE.MeshBasicMaterial({ map: this.circleEyeTex(), transparent: true, depthWrite: false });
+      this._circleEyes = rig.eyes.map((eye, idx) => {
+        if (eye.userData.plane) eye.userData.plane.visible = false;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.21), mat);
+        m.position.z = 0.018;
+        eye.add(m);
+        return { eye, mesh: m, dir: idx === 0 ? 1 : -1 };
+      });
+    } else if (this._circleEyes) {
+      this._circleEyes.forEach(({ eye, mesh }) => {
+        eye.remove(mesh);
+        if (eye.userData.plane) eye.userData.plane.visible = true;
+      });
+      this._circleEyes = null;
+    }
+  }
+
   travel(toCastle) {
     const g = this.game;
     if (this.travelling) return;
     this.travelling = true;
-    if (this.overlay) this.overlay.classList.add('visible');
-    sfx.magicSkill(1);
-    setTimeout(() => {
-      const target = toCastle ? this.arrival : { x: CASTLE_PORTAL.x, z: CASTLE_PORTAL.z + 3.5 };
-      const y = g.getTerrainHeight(target.x, target.z);
-      const offset = g.camera.position.clone().sub(g.playerGroup.position);
-      g.playerGroup.position.set(target.x, y, target.z);
-      g.playerVelY = 0;
-      if (g.moveVel) g.moveVel.set(0, 0, 0);
-      g.camera.position.copy(g.playerGroup.position).add(offset);
-      if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
-      if (g.prevPlayerPos) g.prevPlayerPos.copy(g.playerGroup.position);
-      g.controls.target.set(target.x, y + 1.6, target.z);
+
+    if (!toCastle) {
+      if (this.overlay) this.overlay.classList.add('visible');
+      sfx.magicSkill(1);
       setTimeout(() => {
-        if (this.overlay) this.overlay.classList.remove('visible');
+        const target = { x: CASTLE_PORTAL.x, z: CASTLE_PORTAL.z + 3.5 };
+        const y = g.getTerrainHeight(target.x, target.z);
+        const offset = g.camera.position.clone().sub(g.playerGroup.position);
+        g.playerGroup.position.set(target.x, y, target.z);
+        g.playerVelY = 0;
+        if (g.moveVel) g.moveVel.set(0, 0, 0);
+        g.camera.position.copy(g.playerGroup.position).add(offset);
+        if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
+        if (g.prevPlayerPos) g.prevPlayerPos.copy(g.playerGroup.position);
+        g.controls.target.set(target.x, y + 1.6, target.z);
+        setTimeout(() => {
+          if (this.overlay) this.overlay.classList.remove('visible');
+          this.travelling = false;
+          g.showToast('🌲 Zurück im Zauberwald', 4000);
+        }, 450);
+      }, 650);
+      return;
+    }
+
+    // Start the bright yellow Star-Fall portal cutscene with circle eyes -> Star Castle arrival -> Umbra boss reveal!
+    sfx.magicSkill(1);
+    const landX = this.arrival.x;
+    const landZ = this.arrival.z;
+    const landY = castleHeight(landX, landZ);
+
+    // Bright golden-yellow surrounding sky dome for the portal fall!
+    const yellowDome = new THREE.Mesh(
+      new THREE.SphereGeometry(26, 20, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffe45e, side: THREE.BackSide, fog: false })
+    );
+    g.scene.add(yellowDome);
+
+    // Golden-white rushing star streaks & tiny floating stars around the falling sister
+    const fxGrp = new THREE.Group();
+    const sMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false });
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xffb703, fog: false });
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      const r = 1.6 + (i % 3) * 1.1;
+      const ln = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 5), sMat);
+      ln.position.set(Math.cos(a) * r, (i % 5) * 1.8 - 4, Math.sin(a) * r);
+      fxGrp.add(ln);
+      if (i % 2 === 0) {
+        const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), starMat);
+        st.position.set(Math.cos(a + 0.3) * (r + 0.5), (i % 4) * 2.0 - 3, Math.sin(a + 0.3) * (r + 0.5));
+        fxGrp.add(st);
+      }
+    }
+    g.scene.add(fxGrp);
+
+    g.playerGroup.position.set(landX, landY + 28, landZ);
+    g.playerGroup.rotation.set(0.65, Math.PI, 0);
+    g.playerVelY = 0;
+    if (g.moveVel) g.moveVel.set(0, 0, 0);
+    this.setCircleEyes(true);
+
+    this.cutscene = {
+      t: 0,
+      phase: 'fall',
+      yellowDome,
+      fxGrp,
+      landX,
+      landZ,
+      landY
+    };
+  }
+
+  updateCastleCutscene(delta) {
+    const cs = this.cutscene;
+    if (!cs) return;
+    const g = this.game;
+    const pp = g.playerGroup.position;
+    const rig = g.playerRig;
+    cs.t += delta;
+    g.playerVelY = 0;
+    if (g.moveVel) g.moveVel.set(0, 0, 0);
+    this.cutsceneWalking = false;
+    const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+
+    if (cs.phase === 'fall') {
+      const dur = 3.2;
+      const u = Math.min(1, cs.t / dur);
+      const y = cs.landY + 28 * (1 - u * u);
+      pp.set(
+        cs.landX + Math.sin(cs.t * 3.2) * 0.35 * (1 - u),
+        y,
+        cs.landZ + Math.cos(cs.t * 2.8) * 0.35 * (1 - u)
+      );
+      g.playerGroup.rotation.x = 0.72 * (1 - u * 0.85);
+      g.playerGroup.rotation.z = Math.sin(cs.t * 4.5) * 0.22 * (1 - u);
+      g.playerGroup.rotation.y = Math.PI + Math.sin(cs.t * 2.4) * 0.3;
+
+      if (this._circleEyes) {
+        this._circleEyes.forEach(c => {
+          const pulse = 1 + Math.sin(cs.t * 10) * 0.08;
+          c.mesh.scale.setScalar(pulse);
+          c.mesh.rotation.z += delta * 6 * c.dir;
+        });
+      }
+
+      cs.yellowDome.position.copy(pp);
+      cs.fxGrp.position.copy(pp);
+      cs.fxGrp.children.forEach((ch, i) => {
+        ch.position.y = ((cs.t * 15 + i * 1.1) % 9) - 4.5;
+      });
+
+      g.camera.position.set(pp.x + 1.6, pp.y + 2.1, pp.z - 4.2);
+      g.controls.target.set(pp.x, pp.y + 1.2, pp.z);
+      g.controls.update();
+
+      if (u >= 1) {
+        g.scene.remove(cs.yellowDome);
+        g.scene.remove(cs.fxGrp);
+        this.setCircleEyes(false);
+        pp.set(cs.landX, cs.landY + 0.05, cs.landZ);
+        g.playerGroup.rotation.set(0, Math.PI, 0);
+        g.fx.burst(pp.clone().add(new THREE.Vector3(0, 0.7, 0)), [new THREE.Color(2.8, 2.2, 0.8), new THREE.Color(2.6, 2.4, 2.8)], 75, { speed: 6, up: 4, size: 0.45, gravity: 3 });
+        sfx.collect();
+        cs.phase = 'arrive';
+        cs.t = 0;
+        cs.walkStart = pp.clone();
+        cs.walkEnd = new THREE.Vector3(cs.landX, castleHeight(cs.landX, cs.landZ - 5.5), cs.landZ - 5.5);
+        g.camera.position.set(pp.x + 3.0, pp.y + 2.5, pp.z + 5.2);
+        g.controls.target.set(pp.x, pp.y + 1.4, pp.z - 1.0);
+        g.showToast('🏰 Willkommen im Sternenschloss!', 3000);
+      }
+      return;
+    }
+
+    if (cs.phase === 'arrive') {
+      const walkDur = 2.4;
+      const lookDur = 2.8;
+      if (cs.t < walkDur) {
+        const wu = cs.t / walkDur;
+        this.cutsceneWalking = true;
+        pp.lerpVectors(cs.walkStart, cs.walkEnd, wu);
+        pp.y = castleHeight(pp.x, pp.z) + 0.05;
+        g.playerGroup.rotation.set(0, Math.PI, 0);
+        g.camera.position.lerp(new THREE.Vector3(pp.x + 2.8, pp.y + 2.4, pp.z + 4.8), Math.min(1, delta * 2.5));
+        g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.4, pp.z - 1.2), Math.min(1, delta * 3.2));
+        g.controls.update();
+      } else {
+        this.cutsceneWalking = false;
+        const lu = Math.min(1, (cs.t - walkDur) / lookDur);
+        if (rig && rig.head) {
+          if (lu < 0.35) {
+            rig.head.rotation.y = Math.sin(ease(lu / 0.35) * Math.PI) * 0.58;
+          } else if (lu < 0.7) {
+            rig.head.rotation.y = -Math.sin(ease((lu - 0.35) / 0.35) * Math.PI) * 0.58;
+          } else {
+            rig.head.rotation.y = 0;
+            rig.head.rotation.x = -ease((lu - 0.7) / 0.3) * 0.14;
+          }
+        }
+        g.camera.position.lerp(new THREE.Vector3(pp.x - 1.2, pp.y + 1.85, pp.z - 2.6), Math.min(1, delta * 2.0));
+        g.controls.target.lerp(new THREE.Vector3(pp.x, pp.y + 1.5, pp.z), Math.min(1, delta * 2.8));
+        g.controls.update();
+      }
+
+      if (cs.t >= walkDur + lookDur) {
+        if (rig && rig.head) rig.head.rotation.set(0, 0, 0);
+        cs.phase = 'boss_reveal';
+        cs.t = 0;
+        cs.camFrom = g.camera.position.clone();
+        cs.targetFrom = g.controls.target.clone();
+        sfx.magicSkill(3);
+        g.showToast('🌑 Umbra – Die Sternenfresserin wartet vor dir im Thronhof!', 4500);
+      }
+      return;
+    }
+
+    if (cs.phase === 'boss_reveal') {
+      const dur = 4.2;
+      const u = Math.min(1, cs.t / dur);
+      const bossFocus = new THREE.Vector3(CASTLE.x, CASTLE.y + 4.2, CASTLE.z);
+      const bossCam = new THREE.Vector3(CASTLE.x + 6.5, CASTLE.y + 7.5, CASTLE.z + 15.5);
+      const returnCam = new THREE.Vector3(pp.x, pp.y + 5.5, pp.z + 10);
+      const returnTarget = new THREE.Vector3(pp.x, pp.y + 1.6, pp.z);
+
+      if (u < 0.72) {
+        const su = ease(u / 0.72);
+        g.camera.position.lerpVectors(cs.camFrom, bossCam, su);
+        g.controls.target.lerpVectors(cs.targetFrom, bossFocus, su);
+        cs.holdCam = g.camera.position.clone();
+        cs.holdTarget = g.controls.target.clone();
+      } else {
+        const ru = ease((u - 0.72) / 0.28);
+        g.camera.position.lerpVectors(cs.holdCam || cs.camFrom, returnCam, ru);
+        g.controls.target.lerpVectors(cs.holdTarget || cs.targetFrom, returnTarget, ru);
+      }
+      g.controls.update();
+
+      if (u >= 1) {
+        g.camera.position.copy(returnCam);
+        if (g.cameraDesired) g.cameraDesired.copy(returnCam);
+        g.prevPlayerPos = pp.clone();
+        g.controls.target.copy(returnTarget);
+        g.controls.update();
+        this.cutsceneWalking = false;
+        this.cutscene = null;
         this.travelling = false;
-        g.showToast(toCastle ? '🏰 Das Sternenschloss … hoch über den Wolken. Im Thronhof wartet Umbra.' : '🌲 Zurück im Zauberwald', 4500);
-      }, 500);
-    }, 900);
+      }
+    }
   }
 
   // ---------- Interact key ----------
@@ -906,8 +1145,9 @@ export class StarCastle {
   update(delta) {
     const g = this.game;
     const t = g.clock.elapsedTime;
-    this.inCastle = inCastleArea(g.camera.position.x);
+    this.inCastle = inCastleArea(g.camera.position.x) || !!this.cutscene;
     this.root.visible = this.inCastle;
+    if (this.cutscene) this.updateCastleCutscene(delta);
     // the forest portal opens big & grand inside the Crystal Pavilion once Morvanta's crystal sinks in!
     const inForest = g.camera.position.x > 300;
     const dc = g.morvanta ? g.morvanta.defeatCutscene : null;

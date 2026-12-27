@@ -410,11 +410,11 @@ class GalaxySistersGame {
 
     // 9.1 Player Movement with verified physics
     const morvAwaken = !!(this.morvanta && this.morvanta.d && this.morvanta.d.alive && this.morvanta.d.st === 'awaken');
-    const inCutscene = !!((this.forest && this.forest.cutscene) || (this.morvanta && this.morvanta.defeatCutscene) || morvAwaken);
+    const inCutscene = !!((this.forest && this.forest.cutscene) || (this.castle && this.castle.cutscene) || (this.morvanta && this.morvanta.defeatCutscene) || morvAwaken);
     if (!inCutscene) {
       this.updatePlayerMovement(delta, dtFactor);
     }
-    const cutsceneWalk = !!((this.forest && this.forest.cutsceneWalking) || (this.morvanta && this.morvanta.defeatWalking));
+    const cutsceneWalk = !!((this.forest && this.forest.cutsceneWalking) || (this.castle && this.castle.cutsceneWalking) || (this.morvanta && this.morvanta.defeatWalking));
     this.playerRig.update(delta, {
       moving: this.playerIsMoving || cutsceneWalk,
       grounded: this.isGrounded || cutsceneWalk,
@@ -488,7 +488,7 @@ class GalaxySistersGame {
 
     // Camera follow (or dedicated zoomed-in minecart chase camera / cutscene camera)
     const playerPos = this.playerGroup.position;
-    if ((this.forest && this.forest.cutscene) || (this.morvanta && (this.morvanta.defeatCutscene || (this.morvanta.d && this.morvanta.d.alive && this.morvanta.d.st === 'awaken')))) {
+    if ((this.forest && this.forest.cutscene) || (this.castle && this.castle.cutscene) || (this.morvanta && (this.morvanta.defeatCutscene || (this.morvanta.d && this.morvanta.d.alive && this.morvanta.d.st === 'awaken')))) {
       // Cutscene controls camera smoothly without fighting normal orbit follow
       if (!this.prevPlayerPos) this.prevPlayerPos = playerPos.clone();
       this.prevPlayerPos.copy(playerPos);
