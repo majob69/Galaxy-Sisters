@@ -353,31 +353,280 @@ export class EnchantedForest {
   }
 
   // ---------- Travel ----------
+  // Dramatic 2-part portal cutscene when entering the Zauberwald:
+  //   Part 1: A giant shadowy-magic claw lunges out of the portal, grabs your sister, and pulls her in!
+  //   Part 2: She tumbles/flies down from high above the Enchanted Forest with spinning spiral eyes!
+  buildPortalClaw() {
+    const grp = new THREE.Group();
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x1e1033, emissive: 0x3a0ca3, emissiveIntensity: 0.45, flatShading: true });
+    const tipMat = new THREE.MeshLambertMaterial({ color: 0xe0aaff, emissive: 0xc77dff, emissiveIntensity: 0.9, flatShading: true });
+
+    // Forearm stretching back into the portal vortex
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 4.4, 8), darkMat);
+    arm.rotation.x = Math.PI / 2;
+    arm.position.set(0, 0, -2.2);
+    grp.add(arm);
+
+    // Big clawed palm
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.55, 1.3), darkMat);
+    palm.position.set(0, 0, 0.35);
+    grp.add(palm);
+
+    // 5 articulated curling claw fingers that snap shut around the sister!
+    const fingers = [];
+    for (let i = 0; i < 5; i++) {
+      const fPivot = new THREE.Group();
+      const isThumb = i === 0;
+      const spread = isThumb ? -0.78 : (-0.52 + (i - 1) * 0.36);
+      fPivot.position.set(spread, isThumb ? -0.15 : 0.12, isThumb ? 0.55 : 0.95);
+      fPivot.rotation.y = isThumb ? -0.55 : spread * 0.25;
+
+      const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.95, 6), darkMat);
+      seg1.rotation.x = Math.PI / 2;
+      seg1.position.set(0, 0, 0.45);
+      fPivot.add(seg1);
+
+      const talon = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.65, 6), tipMat);
+      talon.rotation.x = Math.PI / 2 + 0.55;
+      talon.position.set(0, -0.18, 1.05);
+      fPivot.add(talon);
+
+      grp.add(fPivot);
+      fingers.push({ pivot: fPivot, isThumb });
+    }
+    grp.userData.fingers = fingers;
+    return grp;
+  }
+
+  spiralEyeTex() {
+    if (this._spiralTex) return this._spiralTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(64, 64, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3c096c';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= 90; i++) {
+      const a = (i / 90) * Math.PI * 6.5;
+      const r = (i / 90) * 48;
+      const x = 64 + Math.cos(a) * r;
+      const y = 64 + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._spiralTex = tex;
+    return tex;
+  }
+
+  setSpiralEyes(on) {
+    const rig = this.game.playerRig;
+    if (!rig || !rig.eyes) return;
+    if (on) {
+      if (this._spirals) return;
+      const mat = new THREE.MeshBasicMaterial({ map: this.spiralEyeTex(), transparent: true, depthWrite: false });
+      this._spirals = rig.eyes.map((eye, idx) => {
+        if (eye.userData.plane) eye.userData.plane.visible = false;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.21), mat);
+        m.position.z = 0.018;
+        eye.add(m);
+        return { eye, mesh: m, dir: idx === 0 ? 1 : -1 };
+      });
+    } else if (this._spirals) {
+      this._spirals.forEach(({ eye, mesh }) => {
+        eye.remove(mesh);
+        if (eye.userData.plane) eye.userData.plane.visible = true;
+      });
+      this._spirals = null;
+    }
+  }
+
   travel(toForest) {
     const g = this.game;
     if (this.travelling) return;
     this.travelling = true;
-    if (this.overlay) this.overlay.classList.add('visible');
-    sfx.magicSkill(3);
-    setTimeout(() => {
-      const target = toForest ? { x: FOREST.x, z: FOREST.z + 38 } : { x: this.portal.x, z: this.portal.z + 3.5 };
-      const y = g.getTerrainHeight(target.x, target.z);
-      const offset = g.camera.position.clone().sub(g.playerGroup.position);
-      g.playerGroup.position.set(target.x, y, target.z);
-      g.playerVelY = 0;
-      if (g.moveVel) g.moveVel.set(0, 0, 0);
-      g.camera.position.copy(g.playerGroup.position).add(offset);
-      if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
-      if (g.prevPlayerPos) g.prevPlayerPos.copy(g.playerGroup.position);
-      g.controls.target.set(target.x, y + 1.6, target.z);
-      this.inForest = toForest;
-      sfx.zone = toForest ? 'forest' : null;
+
+    if (!toForest) {
+      // Smooth return to the main valley
+      if (this.overlay) this.overlay.classList.add('visible');
+      sfx.magicSkill(3);
       setTimeout(() => {
+        const target = { x: this.portal.x, z: this.portal.z + 3.5 };
+        const y = g.getTerrainHeight(target.x, target.z);
+        const offset = g.camera.position.clone().sub(g.playerGroup.position);
+        g.playerGroup.position.set(target.x, y, target.z);
+        g.playerVelY = 0;
+        if (g.moveVel) g.moveVel.set(0, 0, 0);
+        g.camera.position.copy(g.playerGroup.position).add(offset);
+        if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
+        if (g.prevPlayerPos) g.prevPlayerPos.copy(g.playerGroup.position);
+        g.controls.target.set(target.x, y + 1.6, target.z);
+        this.inForest = false;
+        sfx.zone = null;
+        setTimeout(() => {
+          if (this.overlay) this.overlay.classList.remove('visible');
+          this.travelling = false;
+          g.showToast('🏔️ Zurück im Himmelsgebirge', 4000);
+        }, 450);
+      }, 650);
+      return;
+    }
+
+    // Start the 2-part cinematic: Giant Claw Grab -> Spiral-Eye Sky Fall into Zauberwald!
+    sfx.magicSkill(3);
+    const portalPos = new THREE.Vector3(this.portal.x, g.getTerrainHeight(this.portal.x, this.portal.z) + 2.1, this.portal.z);
+    const playerStart = g.playerGroup.position.clone();
+    const claw = this.buildPortalClaw();
+    claw.position.copy(portalPos);
+    claw.lookAt(playerStart.x, playerStart.y + 1.0, playerStart.z);
+    g.scene.add(claw);
+
+    // Wind/speed streak lines for the sky-fall phase
+    const streaks = new THREE.Group();
+    const sMat = new THREE.MeshBasicMaterial({ color: 0xe0aaff, transparent: true, opacity: 0.7 });
+    for (let i = 0; i < 16; i++) {
+      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 4), sMat);
+      const a = (i / 16) * Math.PI * 2;
+      const r = 1.4 + (i % 3) * 0.9;
+      line.position.set(Math.cos(a) * r, (i % 5) * 1.6 - 3, Math.sin(a) * r);
+      streaks.add(line);
+    }
+    streaks.visible = false;
+    g.scene.add(streaks);
+
+    this.cutscene = {
+      t: 0,
+      phase: 'grab',
+      claw,
+      streaks,
+      portalPos,
+      playerStart,
+      landX: FOREST.x,
+      landZ: FOREST.z + 38,
+      landY: forestHeight(FOREST.x, FOREST.z + 38)
+    };
+    g.showToast('🟣 Eine riesige Magie-Kralle greift nach dir …!', 2200);
+  }
+
+  updatePortalCutscene(delta) {
+    const cs = this.cutscene;
+    if (!cs) return;
+    const g = this.game;
+    const pp = g.playerGroup.position;
+    cs.t += delta;
+    g.playerVelY = 0;
+    if (g.moveVel) g.moveVel.set(0, 0, 0);
+
+    if (cs.phase === 'grab') {
+      const fingers = cs.claw.userData.fingers;
+      if (cs.t < 0.65) {
+        // 1a. Giant claw lunges out of the portal toward the player with open talons
+        const u = Math.min(1, cs.t / 0.65);
+        const ease = 1 - Math.pow(1 - u, 3);
+        const targetPos = cs.playerStart.clone().add(new THREE.Vector3(0, 1.05, 0));
+        cs.claw.position.lerpVectors(cs.portalPos, targetPos, ease * 0.88);
+        cs.claw.lookAt(targetPos);
+        fingers.forEach(f => { f.pivot.rotation.x = -0.35; });
+      } else if (cs.t < 1.05) {
+        // 1b. Claw snaps shut around the player!
+        const u = (cs.t - 0.65) / 0.4;
+        fingers.forEach(f => { f.pivot.rotation.x = -0.35 + u * 1.15; });
+        if (!cs.snapped && u > 0.35) {
+          cs.snapped = true;
+          g.fx.burst(pp.clone().add(new THREE.Vector3(0, 1, 0)), [new THREE.Color(1.8, 0.6, 2.6)], 36, { speed: 5, up: 2, size: 0.4, gravity: 1 });
+          sfx.collect();
+        }
+      } else if (cs.t < 1.65) {
+        // 1c. Claw yanks the player straight into the spinning portal vortex!
+        const u = (cs.t - 1.05) / 0.6;
+        const ease = u * u;
+        pp.lerpVectors(cs.playerStart, cs.portalPos, ease);
+        cs.claw.position.copy(pp).add(new THREE.Vector3(0, 0.9, 0));
+        g.playerGroup.rotation.y += delta * 9;
+        g.playerGroup.rotation.x = ease * 0.65;
+        if (u > 0.72 && this.overlay) {
+          const d = this.overlay.querySelector('div');
+          if (d) d.textContent = '🌀 …';
+          this.overlay.classList.add('visible');
+        }
+      } else {
+        // Transition into Part 2: high in the sky over the Enchanted Forest with spiral eyes!
+        g.scene.remove(cs.claw);
+        this.inForest = true;
+        sfx.zone = 'forest';
+        this.root.visible = true;
+        this.returnGate.group.visible = true;
+        cs.phase = 'fall';
+        cs.t = 0;
+        pp.set(cs.landX, cs.landY + 34, cs.landZ);
+        g.playerGroup.rotation.set(0.75, 0, 0);
+        this.setSpiralEyes(true);
+        cs.streaks.visible = true;
         if (this.overlay) this.overlay.classList.remove('visible');
+      }
+      g.controls.target.set(pp.x, pp.y + 1.2, pp.z);
+      return;
+    }
+
+    if (cs.phase === 'fall') {
+      const fallDur = 2.35;
+      const u = Math.min(1, cs.t / fallDur);
+      const y = cs.landY + 34 * (1 - u * u);
+      pp.set(
+        cs.landX + Math.sin(cs.t * 4.5) * 0.45 * (1 - u),
+        y,
+        cs.landZ + Math.cos(cs.t * 3.8) * 0.45 * (1 - u)
+      );
+
+      // Cute tumbling dive posture + spinning spiral eyes!
+      g.playerGroup.rotation.x = 0.85 * (1 - u * 0.85);
+      g.playerGroup.rotation.z = Math.sin(cs.t * 7) * 0.28 * (1 - u);
+      g.playerGroup.rotation.y = Math.PI + Math.sin(cs.t * 3.2) * 0.45;
+      if (this._spirals) {
+        this._spirals.forEach(s => { s.mesh.rotation.z += delta * 11 * s.dir; });
+      }
+
+      // Wind streaks rushing past upward
+      cs.streaks.position.copy(pp);
+      cs.streaks.children.forEach((ln, i) => {
+        ln.position.y = ((cs.t * 18 + i * 1.1) % 8) - 4;
+      });
+
+      // Dynamic camera positioned slightly in front & above so you see her spiral eyes AND the forest below!
+      const camTarget = new THREE.Vector3(pp.x, pp.y + 1.1, pp.z);
+      g.camera.position.set(pp.x + 1.8, pp.y + 2.6, pp.z - 4.8);
+      if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
+      g.prevPlayerPos = pp.clone();
+      g.controls.target.copy(camTarget);
+      g.controls.update();
+
+      if (u >= 1) {
+        // Touchdown in the Zauberwald!
+        g.scene.remove(cs.streaks);
+        this.setSpiralEyes(false);
+        pp.set(cs.landX, cs.landY + 0.05, cs.landZ);
+        g.playerGroup.rotation.set(0, Math.PI, 0);
+        g.playerVelY = 0;
+        g.camera.position.set(cs.landX, cs.landY + 5.5, cs.landZ + 10);
+        if (g.cameraDesired) g.cameraDesired.copy(g.camera.position);
+        g.prevPlayerPos = pp.clone();
+        g.controls.target.set(cs.landX, cs.landY + 1.6, cs.landZ);
+        g.controls.update();
+        g.fx.burst(pp.clone().add(new THREE.Vector3(0, 0.6, 0)), [new THREE.Color(1.6, 0.8, 2.6), new THREE.Color(2.4, 1.4, 2.2)], 65, { speed: 6, up: 4, size: 0.45, gravity: 3 });
+        sfx.victory();
+        this.cutscene = null;
         this.travelling = false;
-        g.showToast(toForest ? '🌲 Der Zauberwald … geheimnisvoll leuchten die Bäume.' : '🏔️ Zurück im Himmelsgebirge', 4000);
-      }, 500);
-    }, 900);
+        g.showToast('🌲 Plumps! Willkommen im Zauberwald!', 4200);
+      }
+    }
   }
 
   // ---------- Interact key ----------
@@ -446,6 +695,9 @@ export class EnchantedForest {
     this.gate.swirlMat.uniforms.uTime.value = t;
     this.gate.light.intensity = on * 1.6;
     this.returnGate.swirlMat.uniforms.uTime.value = t;
+
+    // Run the dramatic claw-grab & spiral-eye sky-fall cutscene if active
+    if (this.cutscene) this.updatePortalCutscene(delta);
 
     // being in the forest area (portal, or a saved game) is what counts
     this.inForest = inForestArea(g.playerGroup.position.x);
