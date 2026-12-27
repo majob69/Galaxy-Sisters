@@ -157,7 +157,7 @@ export class WorldMap {
     const out = [];
     const add = (x, z, icon, label) => out.push({ x, z, icon, label });
     if (w.id === 'valley') {
-      add(0, 8, '⭐', 'Start');
+      add(22, -20, '⭐', 'Tempel-Start');
       add(WINTER_PASS.x, WINTER_PASS.zStart, '❄️', 'Pass zum Schneeland');
       add(-4, 84, '🌸', 'Kirschblüten-Markt');
       add(-4, 97, '✨', 'Sternenvilla-Viertel');

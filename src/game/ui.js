@@ -331,6 +331,7 @@ export const uiMethods = {
         if (window.__introPortrait) { window.__introPortrait.stop(); window.__introPortrait = null; }
         this.perf.arm();
         this.progression.checkOffer();
+        if (this.startTempleSpawnAnim) this.startTempleSpawnAnim();
         if (this.isTouch) {
           this.enterFullscreen();
           if (window.matchMedia('(orientation: portrait)').matches) {

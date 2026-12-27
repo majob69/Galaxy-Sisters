@@ -1179,6 +1179,49 @@ export const worldPropsMethods = {
     flowerOfLifeMesh.receiveShadow = true;
     templeGroup.add(flowerOfLifeMesh);
 
+    // Glowing golden-violet Star painted on the center stone slab (new Temple Spawn Point!)
+    const starCanvas = document.createElement('canvas');
+    starCanvas.width = starCanvas.height = 512;
+    const sctx = starCanvas.getContext('2d');
+    sctx.clearRect(0, 0, 512, 512);
+    // Outer golden magic circle
+    sctx.strokeStyle = '#ffd166';
+    sctx.lineWidth = 10;
+    sctx.beginPath();
+    sctx.arc(256, 256, 228, 0, Math.PI * 2);
+    sctx.stroke();
+    // Glowing 5-pointed star in the center
+    const sGrad = sctx.createRadialGradient(256, 256, 10, 256, 256, 200);
+    sGrad.addColorStop(0, '#fff9db');
+    sGrad.addColorStop(0.55, '#ffd166');
+    sGrad.addColorStop(1, '#c77dff');
+    sctx.fillStyle = sGrad;
+    sctx.strokeStyle = '#ffffff';
+    sctx.lineWidth = 8;
+    sctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 195 : 82;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const sx = 256 + Math.cos(a) * r;
+      const sy = 256 + Math.sin(a) * r;
+      if (i === 0) sctx.moveTo(sx, sy);
+      else sctx.lineTo(sx, sy);
+    }
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+    const starTex = new THREE.CanvasTexture(starCanvas);
+    starTex.colorSpace = THREE.SRGBColorSpace;
+    const spawnStarMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(2.85, 48),
+      new THREE.MeshBasicMaterial({ map: starTex, transparent: true, depthWrite: false })
+    );
+    spawnStarMesh.rotation.x = -Math.PI / 2;
+    spawnStarMesh.position.set(0, podH + 0.285, 0);
+    templeGroup.add(spawnStarMesh);
+
+    this.templeSpawn = new THREE.Vector3(pos.x, pos.y + podH + 0.28, pos.z);
+
     this.platforms.push({
       type: 'cylinder',
       x: pos.x,
@@ -1187,22 +1230,11 @@ export const worldPropsMethods = {
       topY: pos.y + podH + 0.24
     });
 
-    // Floating Crystal above Center
-    const crystalGeo = new THREE.OctahedronGeometry(1.7, 0);
-    const crystalMat = new THREE.MeshPhongMaterial({
-      color: 0xc77dff,
-      emissive: 0x9d4edd,
-      emissiveIntensity: 0.85,
-      transparent: true,
-      opacity: 0.92,
-      shininess: 100
-    });
-    this.templeCrystal = new THREE.Mesh(crystalGeo, crystalMat);
-    this.templeCrystal.position.set(0, podH + 4.2, 0);
-    templeGroup.add(this.templeCrystal);
+    // Center crystal removed so the sister spawns cleanly on the Temple Star!
+    this.templeCrystal = null;
 
-    const templeLight = new THREE.PointLight(0xc77dff, 1.8, 16);
-    templeLight.position.set(0, podH + 4.0, 0);
+    const templeLight = new THREE.PointLight(0xffd166, 2.0, 18);
+    templeLight.position.set(0, podH + 4.2, 0);
     templeGroup.add(templeLight);
 
     // Lavender Bushes flanking temple
@@ -1220,8 +1252,8 @@ export const worldPropsMethods = {
       templeGroup.add(lavBush);
     });
 
-    // ~100 columns, steps and trims become a handful of meshes (the crystal keeps turning)
-    bakeChildren(templeGroup, c => c === this.templeCrystal);
+    // ~100 columns, steps and trims become a handful of meshes
+    bakeChildren(templeGroup, c => c === spawnStarMesh);
     this.scene.add(templeGroup);
   },
 

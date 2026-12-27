@@ -12,8 +12,13 @@ export const playerMethods = {
   // ==========================================
   createPlayerMesh() {
     this.playerGroup = new THREE.Group();
-    const spawnY = this.getTerrainHeight(0, 8);
-    this.playerGroup.position.set(0, spawnY, 8);
+    if (this.templeSpawn) {
+      this.playerGroup.position.copy(this.templeSpawn);
+    } else {
+      const spawnY = this.getTerrainHeight(22, -20);
+      this.playerGroup.position.set(22, spawnY + 1.8, -20);
+    }
+    this.playerGroup.rotation.y = 0;
 
     // Chibi anime sister (see characters.js)
     this.playerRig = new ChibiRig();
@@ -33,6 +38,98 @@ export const playerMethods = {
     this.playerGroup.add(this.shieldMesh);
 
     this.scene.add(this.playerGroup);
+  },
+
+  // Magical Temple Spawn Animation: radiant light pillar surrounds you, you levitate gently up, then drop softly onto the Star!
+  startTempleSpawnAnim() {
+    if (this._spawnAnim) return;
+    const pp = this.playerGroup.position;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.45, 1.85, 9.0, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe8a3,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    beam.position.set(pp.x, pp.y + 4.4, pp.z);
+    this.scene.add(beam);
+
+    const light = new THREE.PointLight(0xffd166, 3.0, 18);
+    light.position.set(pp.x, pp.y + 2.2, pp.z);
+    this.scene.add(light);
+
+    this._spawnAnim = {
+      t: 0,
+      dur: 2.35,
+      baseY: pp.y,
+      beam,
+      light,
+      landed: false
+    };
+    this.fx.ringWave(pp.clone(), new THREE.Color(2.6, 2.1, 0.9), 4.2, 0.9);
+    sfx.magicSkill(0);
+  },
+
+  updateTempleSpawnAnim(delta) {
+    const a = this._spawnAnim;
+    if (!a) return;
+    a.t += delta;
+    const u = Math.min(1, a.t / a.dur);
+    const pp = this.playerGroup.position;
+    const rig = this.playerRig;
+
+    // 0..0.55: float gently upward in radiant golden-violet light; 0.55..1.0: descend softly onto the star!
+    let lift = 0;
+    if (u < 0.55) {
+      const ru = u / 0.55;
+      const ease = 1 - Math.pow(1 - ru, 2.5);
+      lift = ease * 1.95;
+    } else {
+      const du = (u - 0.55) / 0.45;
+      const ease = du * du;
+      lift = 1.95 * (1 - ease);
+    }
+    pp.y = a.baseY + lift;
+    this.playerVelY = 0;
+
+    // Graceful floating arm pose
+    if (rig && rig.arms) {
+      const spread = Math.sin(u * Math.PI);
+      rig.arms[0].rotation.set(-0.4 * spread, 0, 0.75 * spread);
+      rig.arms[1].rotation.set(-0.4 * spread, 0, -0.75 * spread);
+    }
+
+    // Beam shimmer & sparkle particles
+    a.beam.position.set(pp.x, a.baseY + 4.4, pp.z);
+    a.beam.rotation.y += delta * 1.5;
+    a.beam.material.opacity = Math.sin(u * Math.PI) * 0.48;
+    a.light.position.set(pp.x, pp.y + 1.8, pp.z);
+    a.light.intensity = Math.sin(u * Math.PI) * 3.2;
+
+    if (Math.random() < delta * 24) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 0.6 + Math.random() * 1.1;
+      this.fx.emit(
+        new THREE.Vector3(pp.x + Math.cos(ang) * rad, a.baseY + Math.random() * 2.5, pp.z + Math.sin(ang) * rad),
+        new THREE.Vector3(0, 1.2, 0),
+        Math.random() < 0.5 ? new THREE.Color(2.6, 2.1, 0.8) : new THREE.Color(2.2, 1.2, 2.8),
+        { size: 0.32, life: 0.65 }
+      );
+    }
+
+    if (u >= 1) {
+      this.scene.remove(a.beam);
+      this.scene.remove(a.light);
+      pp.y = a.baseY;
+      this.fx.ringWave(pp.clone(), new THREE.Color(2.6, 2.0, 0.9), 4.0, 0.7);
+      this.fx.burst(pp.clone().add(new THREE.Vector3(0, 0.8, 0)), [new THREE.Color(2.6, 2.1, 0.8), new THREE.Color(2.2, 1.3, 2.8)], 40, { speed: 4.5, up: 2.5, size: 0.35, gravity: 3 });
+      sfx.collect();
+      this._spawnAnim = null;
+    }
   },
 
 

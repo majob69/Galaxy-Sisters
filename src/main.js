@@ -426,6 +426,7 @@ class GalaxySistersGame {
     });
     this.photo.applyPose(delta);
     this.updateAbilityAnim(delta);
+    if (this.updateTempleSpawnAnim) this.updateTempleSpawnAnim(delta);
 
     // 9.2 Projectiles & Particles
     this.updateProjectiles();
